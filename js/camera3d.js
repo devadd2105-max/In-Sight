@@ -334,7 +334,7 @@
   function frameCamera() {
     const dslr = arch === 'dslr', ly = dslr ? .3 : 0;
     const P = {
-      external: [[-14, 7, 16], [0, -1, 6]], xray: [[16, 9, 14], [0, 0, 4]], exploded: [[24, 16, 26], [0, 0, 1]],
+      external: [[-15, 6, 13], [0, -.8, 7]], xray: [[16, 9, 14], [0, 0, 4]], exploded: [[24, 16, 26], [0, 0, 1]],
       section: [[20, 5, 2], [0, 0, 0]], isolate: [[14, 8, 16], [0, 0, 0]], lens: [[16, 6, 14], [0, ly, 10]], sensor: [[2.5, 1.5, G.sz + 6], [0, 0, G.sz]],
     }[viewMode];
     // keep the direction of each preset but pull back far enough that the whole camera fits the viewport
@@ -346,7 +346,13 @@
       if (!box.isEmpty()) {
         const sph = box.getBoundingSphere(new THREE.Sphere()), tgt = new THREE.Vector3(...P[1]);
         const vf = camera.fov * Math.PI / 360, hf = Math.atan(Math.tan(vf) * camera.aspect), half = Math.min(vf, hf);
-        const dist = (sph.radius + sph.center.distanceTo(tgt)) / Math.sin(half) * 1.05;
+        // fit the projected bounding box rather than the bounding sphere, so long lenses don't push the camera far away
+        const dir0 = new THREE.Vector3(...P[0]).sub(tgt).normalize();
+        const up = new THREE.Vector3(0, 1, 0), right = new THREE.Vector3().crossVectors(dir0, up).normalize(), up2 = new THREE.Vector3().crossVectors(right, dir0);
+        let ext = 0; const cs = [box.min, box.max];
+        for (let i = 0; i < 8; i++) { const c = new THREE.Vector3(cs[i & 1].x, cs[(i >> 1) & 1].y, cs[(i >> 2) & 1].z).sub(tgt);
+          ext = Math.max(ext, Math.abs(c.dot(right)) / Math.tan(hf), Math.abs(c.dot(up2)) / Math.tan(vf)); }
+        const dist = ext * 1.08 + 4;
         const dir = new THREE.Vector3(...P[0]).sub(tgt).normalize();
         P[0] = tgt.clone().addScaledVector(dir, dist).toArray();
       }
@@ -397,8 +403,8 @@
   function initialVals() {
     const dslr = arch === 'dslr';
     return dslr
-      ? { first: 0, second: UP, mirror: 1, apN: 1.4, focus: 0, proc: 0, cardL: 0, meterG: 0, afG: 0, glow: 0, readY: 9, resetY: 9, lcd: 'off', evf: 'live', rays: 'ovf' }
-      : { first: DN, second: UP, mirror: 0, apN: 1.4, focus: 0, proc: 0, cardL: 0, meterG: 0, afG: 0, glow: 0, readY: 9, resetY: 9, lcd: 'live', evf: 'live', rays: 'sensor' };
+      ? { first: 0, second: UP, mirror: 1, apN: 2.8, focus: 0, proc: 0, cardL: 0, meterG: 0, afG: 0, glow: 0, readY: 9, resetY: 9, lcd: 'off', evf: 'live', rays: 'ovf' }
+      : { first: DN, second: UP, mirror: 0, apN: 2.8, focus: 0, proc: 0, cardL: 0, meterG: 0, afG: 0, glow: 0, readY: 9, resetY: 9, lcd: 'live', evf: 'live', rays: 'sensor' };
   }
   function shutterSecs() { return 1 / +$('#shutterSpeed').value; }
   // exposure step with curtain/electronic sweep physics
@@ -450,7 +456,7 @@
       af, meter,
       { title: 'Full press: mirror up, aperture closes', text: `The full press releases the <b>mirror</b>, which swings up and seals the finder, so the viewfinder <b>blacks out</b>. At the same time the lens <b>closes the aperture</b> to f/${fmtN(N)}. The sub-mirror folds flat.`, label: 'SIMPLIFIED', dur: 1.2, set: { mirror: 0, apN: N, rays: 'sensor', evf: 'black' } },
       exposureStep('mech'),
-      { title: 'Mirror returns, aperture reopens', text: 'The mirror drops back and the aperture opens fully, so the finder view returns. The shutter <b>recocks</b>, with both curtains moving back to their start positions. Readout runs in parallel.', label: 'SIMPLIFIED', dur: 1.3, set: { mirror: 1, apN: 1.4, first: 0, second: UP, rays: 'ovf', evf: 'live' } },
+      { title: 'Mirror returns, aperture reopens', text: 'The mirror drops back and the aperture opens fully, so the finder view returns. The shutter <b>recocks</b>, with both curtains moving back to their start positions. Readout runs in parallel.', label: 'SIMPLIFIED', dur: 1.3, set: { mirror: 1, apN: 2.8, first: 0, second: UP, rays: 'ovf', evf: 'live' } },
       ...tail,
     ];
     const pre = [
@@ -460,17 +466,17 @@
     if (stype === 'mech') return [...pre,
       { title: 'Full press: shutter closes, aperture sets', text: `The sensor was being used for live view, so the <b>first curtain closes</b> first and the sensor is <b>reset</b>, clearing its charge. The lens sets f/${fmtN(N)}. The EVF briefly shows no live feed.`, label: 'SIMPLIFIED', dur: 1.2, set: { first: 0, apN: N, evf: 'black', lcd: 'black' } },
       exposureStep('mech'), tail[0],
-      { title: 'Shutter reopens for live view', text: 'The curtains reset to their open positions and live view resumes. Many cameras show a review image or a short blackout here.', label: 'SIMPLIFIED', dur: 1.0, set: { second: UP, apN: 1.4, evf: 'live', lcd: 'live' } },
+      { title: 'Shutter reopens for live view', text: 'The curtains reset to their open positions and live view resumes. Many cameras show a review image or a short blackout here.', label: 'SIMPLIFIED', dur: 1.0, set: { second: UP, apN: 2.8, evf: 'live', lcd: 'live' } },
       ...tail.slice(1)];
     if (stype === 'efcs') return [...pre,
       { title: 'Full press: aperture sets, sensor prepares', text: `The shutter <b>stays open</b>. With electronic first curtain, the exposure will begin with an electronic sensor reset instead of a curtain movement. The lens sets f/${fmtN(N)}.`, label: 'SIMPLIFIED', dur: 1.0, set: { apN: N, evf: 'black', lcd: 'black' } },
       exposureStep('efcs'), tail[0],
-      { title: 'Shutter reopens for live view', text: 'The second curtain returns to its open position and live view resumes.', label: 'SIMPLIFIED', dur: 1.0, set: { second: UP, apN: 1.4, evf: 'live', lcd: 'live' } },
+      { title: 'Shutter reopens for live view', text: 'The second curtain returns to its open position and live view resumes.', label: 'SIMPLIFIED', dur: 1.0, set: { second: UP, apN: 2.8, evf: 'live', lcd: 'live' } },
       ...tail.slice(1)];
     return [...pre,
       { title: 'Full press: silent electronic capture', text: `The shutter curtains <b>do not move at all</b>. The lens sets f/${fmtN(N)}. This mode is silent and has no vibration, but readout speed limits it. Flash is often unavailable, and some artificial lights can produce banding.`, label: 'SIMPLIFIED', dur: 1.0, set: { apN: N } },
       exposureStep('elec'),
-      { title: 'Readout already happened', text: 'In a fully electronic capture the readout <i>is</i> the shutter. Each row was read as the blue line passed it. A <b>global shutter</b> sensor would sample every row at the same instant instead.', label: 'SIMPLIFIED', dur: 1.0, set: { apN: 1.4 } },
+      { title: 'Readout already happened', text: 'In a fully electronic capture the readout <i>is</i> the shutter. Each row was read as the blue line passed it. A <b>global shutter</b> sensor would sample every row at the same instant instead.', label: 'SIMPLIFIED', dur: 1.0, set: { apN: 2.8 } },
       ...tail.slice(1)];
   }
 
@@ -674,6 +680,7 @@
     $('#tlSpeed').onchange = e => speed = +e.target.value;
   }
 
+  window.__cam3d = { get camera() { return camera; }, get controls() { return controls; }, frame: () => frameCamera(), get parts() { return parts; } };
   App.register('shutter', {
     init,
     show() { if (!renderer) return; running = true; resize(); last = performance.now(); schedule(); },
