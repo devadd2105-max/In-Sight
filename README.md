@@ -13,6 +13,9 @@ This project does not teach you how to take better photos. It teaches how the ca
 | 3 | **Sensor & readout** | Photons in a Bayer patch and a single-pixel cross-section. A shot-noise and read-noise model showing why ISO is gain, not light. A rolling vs global shutter demo and sensor format comparison. |
 | 4 | **Exposure** | A scene driven by EV = log₂(N²/t), with motion blur, thin-lens background blur, noise and clipping all computed from the same numbers. Supports M, A and S modes, has a meter and three challenges. |
 | 5 | **Build the photograph** | A 10-stage pipeline: readout → black level → demosaic → white balance → noise reduction → colour matrix → tone → sharpen → JPEG → storage. Includes a RAW vs JPEG rescue experiment. |
+| 6 | **Focus & stabilise** | An autofocus lab comparing phase detection, contrast detection and hybrid AF (AF-S and AF-C, standing or approaching subject) on a thin-lens 85 mm f/2 model. An image stabilisation lab with 100% centre and corner crops built from 48 shake samples, comparing lens IS, IBIS and both across pitch, yaw, roll and X/Y shift. |
+| 7 | **Inside the body** | A digital-twin dependency map with fault injection, a reassembly challenge, a flash-sync and high-speed-sync simulator, a burst-buffer calculator and a flange-distance table. |
+| 8 | **Photograph autopsy** | Open a JPEG in the browser (it is never uploaded). The lab separates what the file records (EXIF), what can be measured from the pixels, what can only be estimated (EV, equivalent aperture, angle of view, shake risk, DoF) and what cannot be known. GPS tags are detected but never shown. |
 
 Each lab also has quizzes, XP and badges. Progress is saved in the browser.
 
@@ -54,4 +57,4 @@ js/isp.js         image processing pipeline + RAW vs JPEG
 
 ## Roadmap
 
-Built: modules 1–5 and 8–10, plus partial autofocus. Planned: autofocus lab, image stabilisation lab, camera electronics explorer, photograph autopsy, and verified real-camera models.
+All 12 planned modules are built. Every factual claim in the Sources tab links to its source. Possible next steps: more lens designs in the ray tracer, and side-by-side camera comparisons using published specifications.
