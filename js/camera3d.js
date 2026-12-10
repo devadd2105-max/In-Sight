@@ -4,6 +4,7 @@
   let renderer, scene, camera, controls, root, raysLine, scanBar, resetBar, glowPlane, selHelper;
   let arch = 'mirrorless', stype = 'mech', viewMode = 'external', selected = null, running = false;
   let parts = [];                 // {id, obj, base:Vector3, ex:Vector3, kind}
+  const FOCUS_Z = 6.6, AP_Z = 8.4;
   let lcdCanvas, lcdTex, evfTex, sensorTex, apertureMesh, focusGroup, mirrorPivot, subPivot, curtains = {};
   const M = {};                   // materials
   let G = {};                     // geometry constants for current arch
@@ -14,13 +15,15 @@
     shell: ['Body shell and chassis', 'ILLUSTRATIVE', 'Holds everything in alignment and seals out light. The most critical job is keeping the lens mount parallel to the sensor, to within hundredths of a millimetre.', 'Usually a magnesium-alloy or polycarbonate frame with outer covers, gaskets for weather sealing, and a rigid internal frame that the mount and sensor unit attach to.', 'Connects to the mount, sensor unit, shutter, boards and controls.'],
     grip: ['Grip', 'ILLUSTRATIVE', 'Gives a secure hold and places the shutter button under the index finger.', 'Rubber-covered moulding. The battery usually lives inside it.', 'Houses the battery and often the card slots.'],
     mount: ['Lens mount', 'SIMPLIFIED', 'Locates the lens precisely, sets the flange distance and carries electrical contacts so the body can control focus, aperture and stabilisation.', 'A machined metal bayonet with a locking pin and a row of contacts.', 'Flange distance is about 44 mm on a typical DSLR mount, because a mirror box has to fit. Mirrorless mounts are about 16–20 mm. This model uses rounded generic values.'],
-    barrel: ['Lens barrel', 'ILLUSTRATIVE', 'Holds the glass groups at exact spacings and moves the focus and zoom groups.', 'Helicoids or cam tubes, rings, motors and the electronics that talk to the body.', 'The body sends focus and aperture commands through the mount contacts.'],
+    collar: ['Tripod collar and foot', 'ILLUSTRATIVE', 'A long, heavy telezoom is mounted to the tripod by the lens, not the body, so the weight is balanced and the lens mount is not strained.', 'A rotating ring with a locking knob and a detachable foot with a threaded socket.', 'Rotating the collar switches between landscape and portrait framing on a tripod.'],
+    hood: ['Lens hood', 'ILLUSTRATIVE', 'Blocks light from outside the frame that would cause flare and lower contrast, and protects the front element.', 'A moulded tube, flocked or ribbed inside to stop reflections. Telephoto hoods are round because the angle of view is narrow.', 'Explore flare and stray light in Experience 2.'],
+    barrel: ['Lens barrel (70–200 mm f/2.8-class telezoom)', 'ILLUSTRATIVE', 'Holds the glass groups at exact spacings and moves the focus and zoom groups. In an internal-zoom design the length stays the same as you zoom.', 'Helicoids or cam tubes, rings, motors and the electronics that talk to the body.', 'The body sends focus and aperture commands through the mount contacts.'],
     element: ['Lens element', 'SIMPLIFIED', 'Bends light by refraction. Convex elements converge light and concave elements diverge it. Combining glasses corrects aberrations.', 'Precision-ground or moulded glass with anti-reflection coatings. Some elements are aspherical or made from low-dispersion glass.', 'Explore real refraction in Experience 2, Follow the light.'],
     focus: ['Focus group', 'SIMPLIFIED', 'A light group of elements that moves along the axis to focus. Moving a small internal group lets autofocus be fast and quiet.', 'Driven by a stepping motor, ultrasonic motor or linear motor.', 'Moves on commands from the AF system in the body, which compares phase or contrast.'],
     aperture: ['Aperture diaphragm', 'SIMPLIFIED', 'An adjustable hole that controls how much light passes and how deep the zone of sharpness is. Each f-stop changes the area by a factor of 2.', 'Overlapping blades moved by a small motor in the lens.', 'Stays wide open for a bright view in a DSLR and closes to the taking aperture just before exposure. Mirrorless behaviour varies by lens and mode.'],
     shutter: ['Focal-plane shutter', 'SIMPLIFIED', 'Two curtains of thin blades just in front of the sensor. The first curtain uncovers the sensor and the second covers it again. The delay between them is the exposure time.', 'Metal or carbon-fibre blades, springs or motors, and electromagnets that hold and release the curtains.', 'At fast speeds the curtains travel together as a slit. Flash only syncs when the whole frame is open at once.'],
     sensor: ['Image sensor', 'SIMPLIFIED', 'Turns light into electrical charge at millions of photosites. Each one has a microlens, a colour filter and a photodiode.', 'A CMOS silicon die in a sealed package behind an IR-cut and anti-alias filter stack.', 'Its readout goes to the image processor. In mirrorless cameras it also provides the live view, metering and on-sensor phase-detect AF.'],
-    ibis: ['In-body stabilisation (sensor shift)', 'SIMPLIFIED', 'Moves the sensor to counter small camera movements, measured by gyroscopes.', 'A floating sensor plate driven by voice-coil magnets in several axes.', 'Corrects camera shake, not subject movement. The full stabilisation lab is planned but not built yet.'],
+    ibis: ['In-body stabilisation (sensor shift)', 'SIMPLIFIED', 'Moves the sensor to counter small camera movements, measured by gyroscopes.', 'A floating sensor plate driven by voice-coil magnets in several axes.', 'Corrects camera shake, not subject movement. Try it in Experience 6, Focus & stabilise.'],
     heat: ['Heat spreader', 'ILLUSTRATIVE', 'Draws heat away from the sensor and processor, because heat increases noise and limits video recording.', 'Graphite sheets, copper or aluminium plates, and sometimes a small fan.', 'Couples the sensor unit and main board to the chassis.'],
     pcb: ['Main circuit board', 'ILLUSTRATIVE', 'Connects the processor, memory, power regulation, sensor interface, display drivers and card interface.', 'A multi-layer PCB with flex cables to the sensor, controls and displays.', 'All data passes through it. The exact layouts of real cameras are not published, so this one is conceptual.'],
     proc: ['Image processor', 'SIMPLIFIED', 'A system-on-chip that runs the camera. It handles demosaicing, noise reduction, colour, tone, encoding, AF computation and the displays.', 'A custom silicon chip with DSP and image-pipeline hardware, plus a fast memory buffer.', 'Receives sensor data, writes to the buffer and then the card, and draws the EVF and LCD.'],
@@ -59,6 +62,13 @@
     M.meter = new S({ color: 0x3d434b, roughness: .5, metalness: .5, emissive: 0x7aa7e0, emissiveIntensity: 0 });
     M.led = new S({ color: 0x223322, emissive: 0x6fbf8a, emissiveIntensity: 0 });
     M.card = new S({ color: 0x24456e, roughness: .5 });
+    // leatherette grain for the grip and a fine sand-blasted grain for the body
+    const grain = (n, sz, a, b) => { const c = document.createElement('canvas'); c.width = c.height = sz; const x = c.getContext('2d'); x.fillStyle = '#808080'; x.fillRect(0, 0, sz, sz);
+      for (let i = 0; i < n; i++) { const v = Math.random() < .5 ? a : b; x.fillStyle = `rgba(${v},${v},${v},.5)`; x.beginPath(); x.arc(Math.random() * sz, Math.random() * sz, .6 + Math.random() * 1.6, 0, 7); x.fill(); }
+      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+    const gT = grain(2600, 256, 20, 230); gT.repeat.set(.9, .9); M.rubber.bumpMap = gT; M.rubber.bumpScale = .035; M.rubber.color.set(0x161718);
+    const bT = grain(4000, 256, 90, 170); bT.repeat.set(1.5, 1.5); M.body.bumpMap = bT; M.body.bumpScale = .008; M.body.roughness = .62; M.body.color.set(0x1b1c1e);
+    M.barrel.color.set(0x161718); M.barrel.roughness = .55; M.ring.color.set(0x1d1e20); M.ring.roughness = .8;
     // sensor face texture — iridescent die with fine RGGB mosaic
     const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
     for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) {
@@ -101,39 +111,114 @@
     if (root) scene.remove(root);
     root = new THREE.Group(); scene.add(root); parts = []; selected = null; if (selHelper) { scene.remove(selHelper); selHelper = null; }
     const dslr = arch === 'dslr';
-    G = dslr ? { w: 14.4, h: 9.4, d: 8.0, sz: -4.4 } : { w: 13.0, h: 8.4, d: 6.2, sz: -1.8 };
+    G = dslr ? { w: 14.4, h: 8.6, d: 7.6, sz: -4.4, humpH: 2.5 } : { w: 13.8, h: 8.0, d: 6.4, sz: -1.8, humpH: 1.9 };
     const { w, h, d, sz } = G, hw = w / 2, hh = h / 2;
-    // shell: front plate with mount hole
-    const sh = new THREE.Shape(); sh.moveTo(-hw, -hh); sh.lineTo(hw, -hh); sh.lineTo(hw, hh); sh.lineTo(-hw, hh); sh.lineTo(-hw, -hh);
-    const hole = new THREE.Path(); hole.absarc(0, dslr ? .3 : 0, 2.55, 0, Math.PI * 2, true); sh.holes.push(hole);
-    const fg = new THREE.ExtrudeGeometry(sh, { depth: .3, bevelEnabled: false, curveSegments: 40 }); fg.translate(0, 0, -.3);
-    add('shell', new THREE.Mesh(fg, M.body), [0, 0, 2]);
-    const top = box(w, .3, d, M.body); top.position.set(0, hh - .15, -d / 2); add('shell', top, [0, 5, 0]);
-    const bot = box(w, .3, d, M.body); bot.position.set(0, -hh + .15, -d / 2); add('shell', bot, [0, -4, 0]);
-    const lft = box(.3, h, d, M.body); lft.position.set(hw - .15, 0, -d / 2); add('shell', lft, [4, 0, 0]);
-    const rgt = box(.3, h, d, M.body); rgt.position.set(-hw + .15, 0, -d / 2); add('shell', rgt, [-3, 0, 0]);
-    const back = box(w, h, .3, M.body); back.position.set(0, 0, -d + .15); add('shell', back, [0, 0, -5]);
-    // hump (EVF or prism housing)
-    const hump = box(dslr ? 5.6 : 4.8, dslr ? 2.0 : 1.7, dslr ? 5.0 : 3.6, M.body);
-    hump.position.set(dslr ? 0 : 1.2, hh + (dslr ? 1.0 : .85), dslr ? -3.2 : -d + 1.8); add('shell', hump, [0, 6, 0]);
-    // grip
-    const grip = box(3.2, h * .98, d + 1.5, M.rubber); grip.position.set(-hw + 1.3, 0, -d / 2 + .75); add('grip', grip, [-4, 0, 0]);
-    const bat = box(1.9, 5.2, 3.6, M.battery); bat.position.set(-hw + 1.4, -.9, -d / 2 + .4); add('battery', bat, [-5, -5, 0]);
-    const cardG = new THREE.Group(); const slot = box(.4, 3.4, 2.8, M.dark); cardG.add(slot);
-    const card = box(.12, 3.1, 2.4, M.card); card.position.x = .05; cardG.add(card);
+    const ly = dslr ? .3 : 0;
+    // ---------- body shell: generic professional full-frame body (ILLUSTRATIVE; proportions of a typical pro mirrorless/DSLR, not a copy of any model) ----------
+    const humpW = dslr ? 6.2 : 5.6, humpH = dslr ? 2.5 : 1.9, humpTop = dslr ? 3.6 : 3.4;
+    function outline(holeR) {
+      const s = new THREE.Shape(), r = 1.1;
+      s.moveTo(-hw + r, -hh); s.lineTo(hw - r, -hh); s.quadraticCurveTo(hw, -hh, hw, -hh + r);
+      s.lineTo(hw, hh - r); s.quadraticCurveTo(hw, hh, hw - r, hh);
+      // right shoulder → viewfinder hump → left shoulder
+      s.lineTo(humpW / 2 + .9, hh); s.quadraticCurveTo(humpW / 2 + .2, hh, humpW / 2 - .1, hh + humpH * .55);
+      s.quadraticCurveTo(humpTop / 2 + .1, hh + humpH, humpTop / 2 - .4, hh + humpH);
+      s.lineTo(-humpTop / 2 + .4, hh + humpH); s.quadraticCurveTo(-humpTop / 2 - .1, hh + humpH, -humpW / 2 + .1, hh + humpH * .55);
+      s.quadraticCurveTo(-humpW / 2 - .2, hh, -humpW / 2 - .9, hh);
+      s.lineTo(-hw + r, hh); s.quadraticCurveTo(-hw, hh, -hw, hh - r); s.lineTo(-hw, -hh + r); s.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
+      if (holeR) { const ho = new THREE.Path(); ho.absarc(0, ly, holeR, 0, Math.PI * 2, true); s.holes.push(ho); }
+      return s;
+    }
+    const bev = { bevelEnabled: true, bevelThickness: .28, bevelSize: .28, bevelSegments: 5, curveSegments: 48 };
+    const frontD = 1.5;
+    const fgeo = new THREE.ExtrudeGeometry(outline(2.75), { ...bev, depth: frontD - .56 }); fgeo.translate(0, 0, -frontD + .28);
+    const front = new THREE.Mesh(fgeo, M.body); front.userData.front = true; add('shell', front, [0, 0, 2.5]);
+    const rgeo = new THREE.ExtrudeGeometry(outline(0), { ...bev, depth: d - frontD - .62 }); rgeo.translate(0, 0, -d + .28);
+    add('shell', new THREE.Mesh(rgeo, M.body), [0, 0, -2]);
+    // seam line between the front and rear covers
+    // grip: rounded top-view outline extruded upwards, covered in textured rubber
+    const gs = new THREE.Shape(), gx0 = -hw - .25, gx1 = -hw + 3.9;
+    gs.moveTo(gx1, d - .6); gs.lineTo(gx1, -1.2);
+    gs.bezierCurveTo(gx1 - .2, -2.6, gx0 + 1.6, -3.3, gx0 + .7, -3.0);
+    gs.bezierCurveTo(gx0 - .05, -2.6, gx0, -1.6, gx0, -.6);
+    gs.lineTo(gx0, d - .6); gs.lineTo(gx1, d - .6);
+    const gH = h - .7;
+    const gg = new THREE.ExtrudeGeometry(gs, { depth: gH - 1.0, bevelEnabled: true, bevelThickness: .5, bevelSize: .45, bevelSegments: 6, curveSegments: 36 });
+    gg.rotateX(-Math.PI / 2); gg.translate(0, -hh + .85, 0);
+    add('grip', new THREE.Mesh(gg, M.rubber), [-4.5, 0, 1]);
+    // rubber panel wrapping the left side (lens-release side)
+    const lp = box(.12, h - 2, d - 2.2, M.rubber); lp.position.set(hw + .02, -.2, -d / 2 - .2); add('shell', lp, [3, 0, 0]);
+    // ports door on the left side
+    const door = box(.1, 3.2, 2.0, M.dark); door.position.set(hw + .1, .1, -d + 1.8); add('shell', door, [3.2, 0, 0]);
+    const bat = box(1.9, 5.2, 3.6, M.battery); bat.position.set(-hw + 1.4, -.9, -d / 2 + .4); add('battery', bat, [-6, -5, 0]);
+    const cardG = new THREE.Group(); const cardM = box(.25, 3.0, 2.1, M.card); cardG.add(cardM);
     const led = new THREE.Mesh(new THREE.SphereGeometry(.12, 12, 12), M.led); led.position.set(0, -1.6, -1.6); cardG.add(led);
     cardG.position.set(-hw + 2.6, 1.2, -d + 2.2); add('card', cardG, [-7, 2, -1]);
-    // mount ring
-    const mount = new THREE.Mesh(new THREE.TorusGeometry(2.7, .2, 12, 48), M.metal); mount.position.set(0, dslr ? .3 : 0, .1); add('mount', mount, [0, 0, 3]);
-    // lens
-    const ly = dslr ? .3 : 0, L0 = .3;
-    const barrel = cyl(3.1, 3.1, 7.2, M.barrel, 48, true); barrel.rotation.x = Math.PI / 2; barrel.position.set(0, ly, L0 + 3.6); add('barrel', barrel, [0, 0, 8]);
-    const fring = cyl(3.25, 3.25, 1.6, M.ring, 48, true); fring.rotation.x = Math.PI / 2; fring.position.set(0, ly, L0 + 5.2); add('barrel', fring, [0, 0, 8]);
-    const els = [[2.75, .95, .38, .1, 6.6], [2.3, .28, -.28, -.25, 5.6], [1.95, .7, .25, .25, 2.2], [1.8, .25, -.15, .05, 1.35]];
-    els.forEach((e, i) => { const m = lensEl(e[0], e[1], e[2], e[3]); m.position.set(0, ly, L0 + e[4]); add('element', m, [0, 0, 8 + i * 1.3 + (e[4] > 3 ? 2 : -1)]); });
-    focusGroup = lensEl(1.85, .8, .3, .2); focusGroup.position.set(0, ly, L0 + 4.2); add('focus', focusGroup, [0, 0, 11]);
-    apertureMesh = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.0, 9, 1), M.dark); apertureMesh.position.set(0, ly, L0 + 3.2); add('aperture', apertureMesh, [0, 0, 9.5]);
-    setAperture(1.4);
+    // brand plate on the viewfinder hump (the lab's own fictional brand)
+    const bc = document.createElement('canvas'); bc.width = 512; bc.height = 128; const bx = bc.getContext('2d');
+    bx.fillStyle = '#e8e6e1'; bx.font = '600 72px IBM Plex Sans, Arial, sans-serif'; bx.textAlign = 'center'; bx.textBaseline = 'middle'; bx.fillText('IN·SIGHT', 256, 64);
+    const brand = new THREE.Mesh(new THREE.PlaneGeometry(3.4, .85), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(bc), transparent: true }));
+    brand.position.set(0, hh + humpH * .45, .02); add('shell', brand, [0, 0, 2.5]);
+    const mc = document.createElement('canvas'); mc.width = 256; mc.height = 128; const mx = mc.getContext('2d');
+    mx.fillStyle = '#d8d6d0'; mx.font = '500 44px IBM Plex Sans, Arial, sans-serif'; mx.fillText('LAB 01', 16, 52); mx.font = '30px IBM Plex Mono, monospace'; mx.fillStyle = '#e6a23c'; mx.fillText(dslr ? 'REFLEX' : 'MIRRORLESS', 16, 100);
+    const model = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.0), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(mc), transparent: true }));
+    model.position.set(hw - 1.7, hh - 1.0, .02); add('shell', model, [0, 0, 2.5]);
+    // ---------- lens mount: bayonet ring, throat, contacts, release button ----------
+    const mount = new THREE.Group();
+    const flange = new THREE.Mesh(new THREE.RingGeometry(2.55, 3.05, 64), M.metal); flange.position.z = .31; mount.add(flange);
+    const lip = cyl(2.6, 2.6, .5, M.metal, 64, true); lip.rotation.x = Math.PI / 2; lip.position.z = .06; mount.add(lip);
+    [0, 2.1, 4.2].forEach(a => { const tab = new THREE.Mesh(new THREE.RingGeometry(2.25, 2.6, 16, 1, a, .9), M.metal); tab.position.z = -.12; mount.add(tab); });
+    for (let i = 0; i < 12; i++) { const a = -Math.PI / 2 - .55 + i * .1; const c = box(.12, .1, .05, M.accent); c.position.set(Math.cos(a) * 2.42, Math.sin(a) * 2.42, -.2); c.rotation.z = a; mount.add(c); }
+    const throat = cyl(2.5, 2.5, 1.2, M.dark, 48, true); throat.rotation.x = Math.PI / 2; throat.position.z = -.7; mount.add(throat);
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(.09, 16), new THREE.MeshBasicMaterial({ color: 0xe6a23c })); dot.position.set(0, 3.25, .32); mount.add(dot);
+    mount.position.set(0, ly, 0); add('mount', mount, [0, 0, 3.5]);
+    const rel = cyl(.42, .42, .25, M.metal, 32); rel.rotation.x = Math.PI / 2; rel.position.set(3.55, ly - 1.4, .4); add('controls', rel, [2, 0, 3]);
+    const lamp = new THREE.Mesh(new THREE.CircleGeometry(.22, 24), new THREE.MeshStandardMaterial({ color: 0x3a2a1a, emissive: 0xe6a23c, emissiveIntensity: .15 })); lamp.position.set(-hw + 4.3, hh - .9, .02); add('controls', lamp, [0, 0, 2]);
+    // ---------- 70–200 mm f/2.8-class telezoom (ILLUSTRATIVE generic design, internal-zoom type) ----------
+    const LZ = 0;                 // lens rear flange sits on the body mount face
+    const prof = [[2.45, 0], [2.95, .05], [2.95, .55], [3.45, .75], [3.75, 1.2], [3.85, 2.0], [3.85, 6.0], [3.95, 6.4], [4.05, 7.0], [4.05, 11.3], [4.15, 11.6], [4.2, 17.6], [4.32, 18.0], [4.45, 18.6], [4.45, 20.2], [4.1, 20.35], [3.95, 20.2]];
+    const barrelG = new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(p[0], p[1])), 96); barrelG.rotateX(Math.PI / 2);
+    const barrel = new THREE.Mesh(barrelG, M.barrel); barrel.position.set(0, ly, LZ); add('barrel', barrel, [0, 0, 12]);
+    // ribbed rubber rings: profile with ridges
+    function ribRing(z0, z1, r, depth, pitch) {
+      const pts = [new THREE.Vector2(r - .1, z0)];
+      for (let z = z0; z <= z1 + 1e-6; z += pitch / 2) pts.push(new THREE.Vector2(r + (Math.round((z - z0) / (pitch / 2)) % 2 ? depth : 0), z));
+      pts.push(new THREE.Vector2(r - .1, z1));
+      const g = new THREE.LatheGeometry(pts, 96); g.rotateX(Math.PI / 2); return new THREE.Mesh(g, M.ring);
+    }
+    const zoomRing = ribRing(12.2, 16.8, 4.24, .1, .22); zoomRing.position.set(0, ly, LZ); add('barrel', zoomRing, [0, 0, 12]);
+    const focusRing = ribRing(7.3, 10.6, 4.08, .07, .12); focusRing.position.set(0, ly, LZ); add('barrel', focusRing, [0, 0, 12]);
+    const ctrlRing = ribRing(2.3, 3.0, 3.88, .04, .1); ctrlRing.position.set(0, ly, LZ); add('barrel', ctrlRing, [0, 0, 12]);
+    // accent stripe and printed scale window
+    const stripe = cyl(4.47, 4.47, .12, M.accent, 96, true); stripe.rotation.x = Math.PI / 2; stripe.position.set(0, ly, LZ + 19.0); add('barrel', stripe, [0, 0, 12]);
+    const lc = document.createElement('canvas'); lc.width = 512; lc.height = 64; const lx = lc.getContext('2d');
+    lx.fillStyle = '#d8d6d0'; lx.font = '500 34px IBM Plex Mono, monospace'; lx.fillText('70-200mm  1:2.8  IN·SIGHT', 8, 44);
+    const ltxt = new THREE.Mesh(new THREE.PlaneGeometry(5.6, .7), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(lc), transparent: true }));
+    ltxt.rotation.y = Math.PI / 2; ltxt.rotation.z = Math.PI / 2; ltxt.position.set(4.08, ly, LZ + 9.0); ltxt.rotation.set(0, Math.PI / 2, 0); ltxt.position.set(4.12, ly + .6, LZ + 4.5);
+    add('barrel', ltxt, [0, 0, 12]);
+    // switch panel on the side
+    const sw = new THREE.Group(); const swp = box(.3, 1.5, 3.0, M.dark); sw.add(swp);
+    [-.9, 0, .9].forEach(z => { const k = box(.2, .35, .6, M.metal); k.position.set(.18, .2, z); sw.add(k); });
+    sw.position.set(-3.95, ly + .6, LZ + 4.3); sw.rotation.z = .25; add('barrel', sw, [0, 0, 12]);
+    // tripod collar and foot
+    const collarG = new THREE.Group();
+    const collar = cyl(4.15, 4.15, 1.6, M.barrel, 96, true); collar.rotation.x = Math.PI / 2; collarG.add(collar);
+    const knob = cyl(.45, .45, .7, M.ring, 24); knob.position.set(3.0, 3.2, 0); knob.rotation.z = -.75; collarG.add(knob);
+    const post = box(1.1, 2.6, 1.3, M.barrel); post.position.set(0, -5.1, 0); collarG.add(post);
+    const fs = new THREE.Shape(); fs.moveTo(-4.6, 0); fs.lineTo(3.2, 0); fs.quadraticCurveTo(3.8, 0, 3.8, .4); fs.lineTo(3.8, .55); fs.lineTo(-4.4, .55); fs.quadraticCurveTo(-4.9, .55, -4.6, 0);
+    const footG = new THREE.ExtrudeGeometry(fs, { depth: 1.7, bevelEnabled: true, bevelThickness: .12, bevelSize: .12, bevelSegments: 3 });
+    footG.rotateY(-Math.PI / 2); footG.translate(.85, -6.85, 0);
+    collarG.add(new THREE.Mesh(footG, M.rubber));
+    collarG.position.set(0, ly, LZ + 4.8); add('collar', collarG, [0, -6, 6]);
+    // lens hood
+    const hoodG = new THREE.LatheGeometry([[4.5, 0], [4.6, .3], [5.35, 9.0], [5.4, 9.3], [5.25, 9.35], [4.48, .3]].map(p => new THREE.Vector2(p[0], p[1])), 96); hoodG.rotateX(Math.PI / 2);
+    const hood = new THREE.Mesh(hoodG, M.barrel); hood.position.set(0, ly, LZ + 20.1); add('hood', hood, [0, 0, 22]);
+    // glass groups inside (front group, zoom groups, focus group, rear group)
+    const els = [[3.95, 1.1, .6, .15, 19.4], [3.7, .4, -.25, -.4, 18.5], [3.5, .9, .35, .2, 17.6], [2.7, .35, -.2, -.25, 14.2], [2.5, .7, .25, .2, 13.4], [2.0, .6, .2, .2, 5.6], [1.9, .3, -.15, .05, 4.3], [1.9, .8, .2, .25, 2.4]];
+    els.forEach((e, i) => { const m = lensEl(e[0], e[1], e[2], e[3]); m.position.set(0, ly, LZ + e[4]); add('element', m, [0, 0, 12 + e[4] * .5]); });
+    focusGroup = lensEl(2.3, .7, .25, .2); focusGroup.position.set(0, ly, LZ + FOCUS_Z); add('focus', focusGroup, [0, 0, 15]);
+    apertureMesh = new THREE.Mesh(new THREE.RingGeometry(2.0, 2.7, 9, 1), M.dark); apertureMesh.position.set(0, ly, LZ + AP_Z); add('aperture', apertureMesh, [0, 0, 15]);
+    setAperture(2.8);
     // shutter: frame + two curtains
     const shG = new THREE.Group(); shG.position.set(0, 0, sz + .45);
     const fr = new THREE.Shape(); fr.moveTo(-2.4, -1.7); fr.lineTo(2.4, -1.7); fr.lineTo(2.4, 1.7); fr.lineTo(-2.4, 1.7); fr.lineTo(-2.4, -1.7);
@@ -162,14 +247,37 @@
     const pcb = box(w - 3.6, h - 1.6, .12, M.pcb); pcb.position.set(1.0, 0, pcbZ); add('pcb', pcb, [0, 0, -3.8]);
     const proc = box(1.5, 1.5, .28, M.chip); proc.position.set(2.2, .8, pcbZ - .2); add('proc', proc, [0, 0, -4.3]);
     [[3.9, .8], [3.9, -.9], [2.2, -1.0]].forEach(p => { const m = box(1.0, .7, .18, M.chip); m.position.set(p[0], p[1], pcbZ - .15); add('pcb', m, [0, 0, -3.8]); });
-    // LCD
-    const lcd = new THREE.Mesh(new THREE.PlaneGeometry(7.4, 4.9), M.lcd); lcd.rotation.y = Math.PI; lcd.position.set(1.2, -.6, -d - .02); add('lcd', lcd, [0, 0, -6.5]);
-    const bez = box(7.8, 5.3, .15, M.dark); bez.position.set(1.2, -.6, -d + .06); add('lcd', bez, [0, 0, -6.4]);
-    // controls
-    const sb = cyl(.55, .55, .3, M.accent, 32); sb.position.set(-hw + 1.4, hh + .15, .2); add('controls', sb, [-4, 5, 0]);
-    const sbr = cyl(.8, .8, .2, M.dark, 32); sbr.position.set(-hw + 1.4, hh + .05, .2); add('controls', sbr, [-4, 5, 0]);
-    const md = cyl(1.0, 1.0, .55, M.dark, 32); md.position.set(hw - 2.0, hh + .3, -d / 2); add('controls', md, [0, 5, 0]);
-    const rd = cyl(.75, .75, .35, M.dark, 32); rd.rotation.z = Math.PI / 2; rd.position.set(hw - 1.6, hh - .7, -d - .05); add('controls', rd, [0, 2, -5]);
+    // ---------- rear screen on a hinge ----------
+    const bez = new THREE.Mesh(new THREE.ExtrudeGeometry((() => { const s = new THREE.Shape(), W2 = 4.15, H2 = 2.9, r = .3; s.moveTo(-W2 + r, -H2); s.lineTo(W2 - r, -H2); s.quadraticCurveTo(W2, -H2, W2, -H2 + r); s.lineTo(W2, H2 - r); s.quadraticCurveTo(W2, H2, W2 - r, H2); s.lineTo(-W2 + r, H2); s.quadraticCurveTo(-W2, H2, -W2, H2 - r); s.lineTo(-W2, -H2 + r); s.quadraticCurveTo(-W2, -H2, -W2 + r, -H2); return s; })(), { depth: .35, bevelEnabled: true, bevelThickness: .08, bevelSize: .08, bevelSegments: 2 }), M.dark);
+    bez.position.set(1.0, -.75, -d - .43); add('lcd', bez, [0, 0, -6.4]);
+    const lcd = new THREE.Mesh(new THREE.PlaneGeometry(7.4, 4.95), M.lcd); lcd.rotation.y = Math.PI; lcd.position.set(1.0, -.75, -d - .53); add('lcd', lcd, [0, 0, -6.5]);
+    const hinge = cyl(.22, .22, 5.4, M.dark, 20); hinge.position.set(5.25, -.75, -d - .25); add('lcd', hinge, [0, 0, -6.4]);
+    // ---------- top plate and rear controls ----------
+    const C = (rt, hgt, mat, x, y, z, rx, ex, seg = 40) => { const m = cyl(rt, rt, hgt, mat, seg); if (rx) m.rotation.x = Math.PI / 2; m.position.set(x, y, z); add('controls', m, ex); return m; };
+    // shutter button on the grip, inside the front command dial
+    const sbr = cyl(.85, .85, .32, M.ring, 48); sbr.position.set(-hw + 1.6, hh + .12, -.9); sbr.rotation.z = .12; add('controls', sbr, [-4, 5, 0]);
+    const sb = cyl(.48, .5, .32, M.metal, 40); sb.position.set(-hw + 1.6, hh + .36, -.9); sb.rotation.z = .12; add('controls', sb, [-4, 5.3, 0]);
+    // rear command dial, M-Fn and record buttons on the top plate
+    C(.75, .38, M.ring, -hw + 2.2, hh + .12, -d + .7, false, [-3, 5, -2]);
+    C(.3, .14, M.dark, -hw + 3.1, hh + .07, -1.7, false, [-3, 5, 0]);
+    C(.22, .14, new THREE.MeshStandardMaterial({ color: 0x8a1f1f, roughness: .5 }), -hw + 4.4, hh + .07, -2.3, false, [-3, 5, 0]);
+    // top information screen
+    const tlcd = box(2.4, .05, 1.8, new THREE.MeshStandardMaterial({ color: 0x0b0d0f, roughness: .15, metalness: .3, emissive: 0x1d2a2c, emissiveIntensity: .6 })); tlcd.position.set(-hw + 4.9, hh + .03, -d + 2.3); add('controls', tlcd, [-2, 5, 0]);
+    // mode dial and power lever on the other shoulder
+    const modeD = C(.95, .55, M.ring, hw - 2.0, hh + .27, -d + 1.9, false, [2, 5, 0], 48);
+    const modeTop = C(.7, .05, M.dark, hw - 2.0, hh + .56, -d + 1.9, false, [2, 5, 0], 48);
+    C(.25, .2, M.metal, hw - 2.0, hh + .62, -d + 1.9, false, [2, 5, 0]);
+    // hot shoe on the hump
+    const shoe = box(2.0, .14, 2.0, M.metal); shoe.position.set(0, hh + humpH + .07, -d + 2.4); add('controls', shoe, [0, 6, 0]);
+    const shoeRails = box(2.2, .1, 1.6, M.dark); shoeRails.position.set(0, hh + humpH + .2, -d + 2.4); add('controls', shoeRails, [0, 6, 0]);
+    [[-.5, 0], [.5, 0], [0, .35], [0, -.35]].forEach(p => C(.08, .03, M.accent, p[0], hh + humpH + .16, -d + 2.4 + p[1], false, [0, 6, 0], 12));
+    // rear: multi-controller, quick-control dial with SET, buttons
+    C(1.15, .34, M.ring, -hw + 2.4, -1.6, -d - .17, true, [0, 0, -5], 48);
+    C(.55, .38, M.dark, -hw + 2.4, -1.6, -d - .19, true, [0, 0, -5], 32);
+    C(.42, .5, M.ring, -hw + 2.4, 1.1, -d - .25, true, [0, 0, -5], 24);
+    [[-hw + 3.3, 2.6], [-hw + 1.3, 2.6], [-hw + 2.4, -3.3], [-hw + 1.2, -3.3], [hw - .8, 2.9], [hw - 1.9, 2.9], [-hw + 1.35, .1], [-hw + 3.5, .1]].forEach(p => C(.26, .2, M.dark, p[0], p[1], -d - .1, true, [0, 0, -5], 24));
+    // tripod socket underneath
+    const tri = cyl(.35, .35, .06, M.metal, 24); tri.position.set(0, -hh - .02, -d / 2); add('shell', tri, [0, -3, 0]);
     if (dslr) {
       // mirror pivot at top-rear of mirror box
       const L = 3.3; mirrorPivot = new THREE.Group(); mirrorPivot.position.set(0, 1.55, -3.75);
@@ -186,9 +294,11 @@
       const af = box(2.6, .55, 2.0, M.module); af.position.set(0, -2.15, -2.4); add('afmod', af, [0, -4, 0]);
     } else {
       mirrorPivot = null;
-      const evf = box(1.5, 1.1, .12, M.evf); evf.position.set(1.2, hh + .85, -d + 3.0); evf.rotation.y = Math.PI; add('evf', evf, [0, 7.5, 0]);
-      const optic = cyl(.65, .65, 1.4, M.glassSolid, 24); optic.rotation.x = Math.PI / 2; optic.position.set(1.2, hh + .85, -d + 1.7); add('evf', optic, [0, 7.5, 0]);
-      const eye = cyl(.8, .8, .8, M.dark, 24); eye.rotation.x = Math.PI / 2; eye.position.set(1.2, hh + .85, -d - .3); add('evf', eye, [0, 7.5, -1.5]);
+      const ey = hh + humpH * .48;
+      const evf = box(1.5, 1.1, .12, M.evf); evf.position.set(0, ey, -d + 2.6); evf.rotation.y = Math.PI; add('evf', evf, [0, 7.5, 0]);
+      const optic = cyl(.65, .65, 1.4, M.glassSolid, 24); optic.rotation.x = Math.PI / 2; optic.position.set(0, ey, -d + 1.5); add('evf', optic, [0, 7.5, 0]);
+      const cup = new THREE.Mesh(new THREE.ExtrudeGeometry((() => { const s = new THREE.Shape(); s.absarc(0, 0, 1.25, 0, Math.PI * 2); const ho = new THREE.Path(); ho.absarc(0, 0, .75, 0, Math.PI * 2, true); s.holes.push(ho); return s; })(), { depth: 1.0, bevelEnabled: true, bevelThickness: .2, bevelSize: .2, bevelSegments: 4, curveSegments: 40 }), M.rubber);
+      cup.scale.set(1.25, .95, 1); cup.position.set(0, ey, -d - 1.1); add('evf', cup, [0, 7.5, -1.5]);
     }
     // light-path lines
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(400 * 3), 3));
@@ -198,8 +308,8 @@
   }
 
   function setAperture(N) {
-    const r = Math.max(.12, 1.65 * 1.4 / N);
-    apertureMesh.geometry.dispose(); apertureMesh.geometry = new THREE.RingGeometry(r, 2.0, 9, 1);
+    const r = Math.max(.15, 2.0 * 2.8 / N);          // fully open at f/2.8
+    apertureMesh.geometry.dispose(); apertureMesh.geometry = new THREE.RingGeometry(Math.min(2.0, r), 2.7, 9, 1);
   }
 
   /* ---------------- view modes ---------------- */
@@ -208,12 +318,12 @@
     explodeTarget = viewMode === 'exploded' ? 1 : 0;
     renderer.clippingPlanes = viewMode === 'section' ? [new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0)] : [];
     const op = viewMode === 'external' || viewMode === 'section' ? 1 : (viewMode === 'exploded' ? .9 : .1);
-    [M.body, M.rubber, M.barrel, M.ring].forEach(m => { m.opacity = op; m.depthWrite = op > .5; m.needsUpdate = true; });
-    const lensIds = ['barrel', 'element', 'focus', 'aperture', 'mount'];
+    [M.body, M.rubber, M.barrel, M.ring].forEach(m => { m.transparent = true; m.opacity = op; m.depthWrite = op > .5; m.needsUpdate = true; });
+    const lensIds = ['barrel', 'element', 'focus', 'aperture', 'mount', 'collar', 'hood'];
     parts.forEach(p => {
       let vis = true;
       if (viewMode === 'lens') vis = lensIds.includes(p.id);
-      if (viewMode === 'sensor') vis = !lensIds.includes(p.id) && p.id !== 'mirror' && !(p.id === 'shell' && p.obj.position.z > -.5 && p.obj.geometry && p.obj.geometry.type === 'ExtrudeGeometry');
+      if (viewMode === 'sensor') vis = !lensIds.includes(p.id) && p.id !== 'mirror' && !(p.id === 'shell' && p.obj.userData.front);
       if (viewMode === 'isolate') vis = selected ? p.id === selected : true;
       p.obj.visible = vis;
     });
@@ -224,11 +334,11 @@
   function frameCamera() {
     const dslr = arch === 'dslr', ly = dslr ? .3 : 0;
     const P = {
-      external: [[-14, 8, 18], [0, 0, 0]], xray: [[16, 9, 14], [0, 0, -1]], exploded: [[24, 16, 26], [0, 0, 1]],
-      section: [[20, 5, 2], [0, 0, 0]], isolate: [[14, 8, 16], [0, 0, 0]], lens: [[12, 5, 12], [0, ly, 3.5]], sensor: [[2.5, 1.5, G.sz + 6], [0, 0, G.sz]],
+      external: [[-14, 7, 16], [0, -1, 6]], xray: [[16, 9, 14], [0, 0, 4]], exploded: [[24, 16, 26], [0, 0, 1]],
+      section: [[20, 5, 2], [0, 0, 0]], isolate: [[14, 8, 16], [0, 0, 0]], lens: [[16, 6, 14], [0, ly, 10]], sensor: [[2.5, 1.5, G.sz + 6], [0, 0, G.sz]],
     }[viewMode];
     // keep the direction of each preset but pull back far enough that the whole camera fits the viewport
-    if (viewMode !== 'sensor' && viewMode !== 'lens') {
+    if (viewMode !== 'sensor') {
       const k = viewMode === 'exploded' ? 1 : 0, saved = parts.map(p => p.obj.position.clone());
       parts.forEach(p => { if (p.id !== 'focus') p.obj.position.copy(p.base).addScaledVector(p.ex, k); });
       const box = new THREE.Box3(); parts.forEach(p => { if (p.obj.visible) box.expandByObject(p.obj); });
@@ -414,7 +524,7 @@
     curtains.first.position.y = V.first; curtains.second.position.y = V.second;
     if (mirrorPivot) { mirrorPivot.rotation.x = V.mirror * Math.PI / 4; subPivot.rotation.x = -(1 - V.mirror) * Math.PI / 2; }
     if (Math.abs((apertureMesh.userData.N || 0) - V.apN) > .02) { setAperture(V.apN); apertureMesh.userData.N = V.apN; }
-    focusGroup.position.z = (arch === 'dslr' ? .3 : .3) + 4.2 + V.focus + explodeK * 11;
+    focusGroup.position.z = FOCUS_Z + V.focus * 2.5 + explodeK * 15;
     M.chip.emissiveIntensity = V.proc * 1.4; M.led.emissiveIntensity = V.cardL * 2.5;
     M.module.emissiveIntensity = V.afG * 1.2; M.meter.emissiveIntensity = V.meterG * 1.5;
     M.sensor.emissiveIntensity = arch === 'dslr' ? 0 : Math.max(V.afG, V.meterG) * .5;
@@ -435,11 +545,11 @@
     const seg = (a, b) => { pos.set(a, n); pos.set(b, n + 3); n += 6; };
     const ly = arch === 'dslr' ? .3 : 0, sz = G.sz;
     const shutterOpen = (V.first < -2.4 || V.first > 2.4) && (V.second > 2.4 || V.second < -2.4);
-    const stopR = Math.min(1.5, 1.65 * 1.4 / V.apN);
+    const stopR = Math.min(2.0, 2.0 * 2.8 / V.apN);
     const targets = [];
     for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; targets.push([Math.cos(a), Math.sin(a)]); }
     targets.forEach(([cx, cy]) => {
-      const a = [cx * 2.4, ly + cy * 2.4, 16], b = [cx * 2.4, ly + cy * 2.4, 7.0], ap = [cx * stopR, ly + cy * stopR, 3.5];
+      const a = [cx * 3.4, ly + cy * 3.4, 34], b = [cx * 3.4, ly + cy * 3.4, 19.4], ap = [cx * stopR, ly + cy * stopR, AP_Z];
       seg(a, b); seg(b, ap);
       const end = [0, 0, sz];
       if (V.rays === 'ovf' && V.mirror > .9) {
@@ -452,11 +562,11 @@
         if (Math.abs(cx) < .3) { const sh = [hit.x * .5, -2.0, hit.z + .5]; seg(hit.toArray(), sh); }
       } else {
         const stopZ = shutterOpen ? sz : sz + .45;
-        const tt = (3.5 - stopZ) / (3.5 - sz);
+        const tt = (AP_Z - stopZ) / (AP_Z - sz);
         seg(ap, [ap[0] + (end[0] - ap[0]) * tt, ap[1] + (end[1] - ap[1]) * tt, stopZ]);
       }
     });
-    if (arch === 'mirrorless' && shutterOpen && V.evf !== 'black') { seg([0, 0, sz - .1], [2.2, .8, sz - 1.5]); seg([2.2, .8, sz - 1.5], [1.2, G.h / 2 + .85, -G.d + 3.0]); }
+    if (arch === 'mirrorless' && shutterOpen && V.evf !== 'black') { seg([0, 0, sz - .1], [2.2, .8, sz - 1.5]); seg([2.2, .8, sz - 1.5], [0, G.h / 2 + G.humpH * .48, -G.d + 2.6]); }
     for (let i = n; i < pos.length; i++) pos[i] = 0;
     raysLine.geometry.attributes.position.needsUpdate = true;
     raysLine.material.opacity = V.glow > 0 ? 1 : .6;
@@ -527,7 +637,8 @@
     scene.add(new THREE.HemisphereLight(0xdfe8f5, 0x1a1a1a, .55));
     const d1 = new THREE.DirectionalLight(0xffffff, .85); d1.position.set(-10, 14, 12); scene.add(d1);
     const d2 = new THREE.DirectionalLight(0x9fb8ff, .45); d2.position.set(12, 4, -10); scene.add(d2);
-    const grid = new THREE.GridHelper(60, 30, 0x2a2e33, 0x1c1f22); grid.position.y = -6; scene.add(grid);
+    const d3 = new THREE.DirectionalLight(0xffe2b8, .55); d3.position.set(6, 10, 20); scene.add(d3);
+    const grid = new THREE.GridHelper(60, 30, 0x2a2e33, 0x1c1f22); grid.position.y = -9.6; scene.add(grid);
     mats(); build(); resetSeq();
     renderer.domElement.addEventListener('pointerdown', e => downAt = [e.clientX, e.clientY]);
     renderer.domElement.addEventListener('pointerup', e => { if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 6) pick(e); downAt = null; });
