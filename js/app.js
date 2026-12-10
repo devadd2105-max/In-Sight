@@ -29,7 +29,11 @@ const App = (() => {
     { id: 'photonCounter', name: 'Photon counter', test: d => d['sn-iso'] && d['ph-run'] },
     { id: 'exposureAce', name: 'Exposure ace', test: d => d['ch-freeze'] && d['ch-portrait'] && d['ch-night'] },
     { id: 'pipeline', name: 'Pipeline engineer', test: d => d['isp-all'] && d['rj-run'] },
-    { id: 'scholar', name: 'Scholar', test: d => Object.keys(d).filter(k => k.startsWith('q-')).length >= 12 },
+    { id: 'focusPuller', name: 'Focus puller', test: d => d['af-cdaf'] && d['af-track'] },
+    { id: 'steady', name: 'Steady hands', test: d => d['is-roll'] && d['is-subject'] },
+    { id: 'engineer', name: 'Systems engineer', test: d => d['twin-fault'] && d['td-build'] && d['fs-band'] },
+    { id: 'detective', name: 'Photo detective', test: d => d['ap-run'] },
+    { id: 'scholar', name: 'Scholar', test: d => Object.keys(d).filter(k => k.startsWith('q-')).length >= 18 },
   ];
   function checkBadges() {
     BADGES.forEach(b => { if (!state.badges[b.id] && b.test(state.done)) { state.badges[b.id] = 1; save(); toast(`Badge unlocked · ${b.name}`); } });
@@ -41,12 +45,12 @@ const App = (() => {
   }
 
   const MODULES = [
-    ['Anatomy of a camera', 'b', '3D explorer, 7 views'], ['How lenses work', 'b', 'Ray tracer + DoF'],
+    ['Anatomy of a camera', 'b', '3D body + telezoom, 7 views'], ['How lenses work', 'b', 'Ray tracer + DoF'],
     ['How image sensors work', 'b', 'Bayer, noise, readout'], ['What happens when you press the shutter', 'b', '4 capture sequences'],
-    ['Understanding exposure', 'b', 'Simulator + challenges'], ['Autofocus systems', 'p', 'Only inside the capture sequence'],
-    ['Image stabilisation', 'n', 'Not built yet'], ['Image processing', 'b', '10-stage pipeline'],
-    ['RAW vs JPEG', 'b', 'Rescue experiment'], ['DSLR vs mirrorless', 'b', 'Switchable 3D architecture'],
-    ['Advanced camera engineering', 'n', 'Not built yet'], ['Professional photography systems', 'n', 'Not built yet'],
+    ['Understanding exposure', 'b', 'Simulator + challenges'], ['Autofocus systems', 'b', 'PDAF, CDAF, hybrid, AF-S/AF-C'],
+    ['Image stabilisation', 'b', 'OIS vs 5-axis IBIS'], ['Image processing', 'b', '10-stage pipeline'],
+    ['RAW vs JPEG', 'b', 'Rescue experiment'], ['DSLR vs mirrorless', 'b', '3D architectures + comparison'],
+    ['Advanced camera engineering', 'b', 'Digital twin, flash sync, buffer, reassembly'], ['Photograph autopsy', 'b', 'Metadata vs measurement vs estimate'],
   ];
   function renderModules() {
     const lbl = { b: 'BUILT', p: 'PARTIAL', n: 'PLANNED' };
@@ -81,6 +85,21 @@ const App = (() => {
       { q: 'Why does pushing a RAW file 3 stops usually look better than pushing a JPEG by 3 stops?', o: ['RAW files are larger', 'RAW keeps linear, high-bit-depth data from before tone mapping and 8-bit quantisation', 'RAW has no noise', 'JPEG files cannot be edited'], a: 1, w: 'A JPEG has already been tone-mapped, clipped and rounded to 256 levels per channel. A big push spreads those few levels into visible banding.' },
       { q: 'Where is the order of a real camera\'s processing pipeline documented?', o: ['It is identical in every camera', 'It is mostly proprietary, so the pipeline here is a teaching model', 'The JPEG standard defines it', 'In the EXIF data'], a: 1, w: 'Manufacturers do not publish their full pipelines. This lab shows a representative order and labels it SIMPLIFIED.' },
     ],
+    focus: [
+      { q: 'Why can phase-detection AF move the lens straight to focus while contrast-detection AF has to search?', o: ['Phase detection uses a brighter image', 'Comparing two half-pupil images gives the direction and amount of defocus in one reading', 'Contrast detection only works in DSLRs', 'Phase detection uses infrared light'], a: 1, w: 'The shift between the two images says which way and how far. A single contrast reading only says how sharp the image is now, so the camera has to move the lens and compare, and may overshoot.' },
+      { q: 'You use lens IS and notice the corners are blurred but the centre is sharp. The likely cause is…', o: ['Pitch shake', 'Roll shake, which a lens cannot correct', 'Too fast a shutter speed', 'Diffraction'], a: 1, w: 'Roll rotates the image around the centre, so the movement grows towards the edges. Shifting a lens group translates the image but cannot rotate it. A sensor that turns (IBIS) can.' },
+      { q: 'IBIS is switched on, but a cyclist crossing the frame is blurred. Why?', o: ['IBIS was too slow', 'Stabilisation cancels camera movement only, not subject movement', 'The aperture was too wide', 'The sensor is too small'], a: 1, w: 'To freeze a moving subject you need a faster shutter speed (or flash). Stabilisation only lets you use slower speeds for still subjects.' },
+    ],
+    inside: [
+      { q: 'At shutter speeds faster than the sync speed, a single normal flash produces…', o: ['A brighter picture', 'A dark band, because the frame is never fully uncovered at once', 'A blue colour cast', 'No change'], a: 1, w: 'Above the sync speed the two curtains travel as a slit. The flash lasts a fraction of a millisecond, so only the band open at that instant is lit. High-speed sync pulses the flash for the whole curtain travel instead.' },
+      { q: 'Why can a mirrorless body use DSLR lenses on an adapter, but not the other way round?', o: ['Mirrorless mounts are wider', 'Mirrorless flange distances are shorter, so an adapter can fill the extra distance', 'DSLR lenses have no electronics', 'Adapters contain lenses'], a: 1, w: 'A DSLR lens expects to be about 44–46.5 mm from the sensor. A mirrorless body is about 16–20 mm, so a hollow adapter makes up the difference. A mirrorless lens on a DSLR would need negative thickness.' },
+      { q: 'A burst slows down after 40 frames. What sets that number?', o: ['The lens', 'Buffer size, file size, frame rate and card write speed', 'Shutter speed only', 'The ISO'], a: 1, w: 'The buffer fills at (file size × frame rate − write speed). When it is full, the camera can only shoot as fast as the card empties it.' },
+    ],
+    autopsy: [
+      { q: 'A photo\'s EXIF says f/2.8, 1/250 s, ISO 800. Which statement is an estimate, not a recorded fact?', o: ['The aperture was f/2.8', 'The shutter speed was 1/250 s', 'The scene was about EV 8 (bright indoor light)', 'ISO was 800'], a: 2, w: 'The three settings are recorded. The light level is worked out from them, on the assumption that the camera exposed correctly.' },
+      { q: 'Why should you check a photo\'s metadata before posting it publicly?', o: ['It makes the file larger', 'It can contain GPS coordinates of where it was taken', 'It lowers image quality', 'It reveals your password'], a: 1, w: 'Phones and many cameras record location. Many sites strip it, but not all do.' },
+      { q: 'Can EXIF prove a photo was not edited?', o: ['Yes, editing always erases EXIF', 'No: metadata can be kept, changed or faked', 'Yes, if the camera model is present', 'Only for RAW files'], a: 1, w: 'Metadata is just data in the file. It is evidence, not proof.' },
+    ],
   };
   function renderQuiz(name) {
     const el = $('#quiz-' + name); if (!el) return;
@@ -101,25 +120,34 @@ const App = (() => {
   }
 
   /* ---------- claim register ---------- */
+  const ACC = 'accessed 10 Dec 2026';
   const CLAIMS = [
-    ['Exposure value EV = log₂(N²/t) at ISO 100; each stop doubles or halves the light', 'VERIFIED', 'Standard photographic definition (ISO 2720 / exposure value)', 'Ignores lens transmission (T-stops) and vignetting'],
-    ['Refraction at each surface obeys Snell\'s law n₁ sin θ₁ = n₂ sin θ₂', 'VERIFIED', 'Textbook optics', 'The lab traces 2D meridional rays only, with no skew rays, coatings or ghosting'],
-    ['Glass index varies with wavelength; modelled with a two-term Cauchy fit from nd and Abbe number Vd', 'SIMPLIFIED', 'Abbe-number definition, Cauchy approximation', 'Cauchy is approximate outside the visible band'],
-    ['Achromatic doublet: R = 33.3 / −22.3 / −291.1 mm, centre thickness 9.0 + 2.5 mm, N-BAF10 + N-SF10, EFL 50.2 mm, BFL 43.4 mm', 'VERIFIED', 'Thorlabs AC254-050-A catalogue table (thorlabs.com, accessed 10 Dec 2026)', 'Glass indices are from Schott nd/Vd; dispersion is fitted with a 2-term Cauchy model (SIMPLIFIED)'],
-    ['Airy disk diameter ≈ 2.44·λ·N', 'VERIFIED', 'Diffraction theory for a circular aperture', 'Assumes an aberration-free lens'],
-    ['DoF uses the hyperfocal formula H = f²/(N·c) + f and a CoC of 0.030 mm for full frame', 'VERIFIED', 'Standard thin-lens DoF model', 'The CoC is a viewing-condition convention, not a physical constant'],
-    ['Flange distances: about 44 mm (DSLR, e.g. Canon EF) vs about 18–20 mm (mirrorless)', 'VERIFIED', 'Published mount specifications', 'The 3D model uses rounded generic values'],
-    ['Mirrorless mechanical shutter: open for live view → close → first curtain opens → second curtain closes → readout → reopen', 'SIMPLIFIED', 'General mirrorless shutter operation', 'Exact sequencing and reset behaviour vary by model'],
-    ['DSLR OVF AF uses a sub-mirror and a dedicated phase-detect module; metering sensor in the prism housing', 'SIMPLIFIED', 'General DSLR architecture', 'Layouts vary; the 3D geometry is illustrative'],
-    ['Exposure at fast speeds is made by a travelling slit; slit width ∝ exposure time', 'VERIFIED', 'Focal-plane shutter principle', 'The curtain travel time in the lab (~4 ms) is illustrative'],
-    ['Photon shot noise is Poisson (σ = √N); read noise is added in quadrature', 'VERIFIED', 'Standard sensor noise model', 'Ignores dark current, PRNU and pattern noise'],
-    ['Full well 40 000 e⁻, read noise 3 e⁻, QE 50 %, 14-bit ADC', 'ILLUSTRATIVE', 'Plausible order-of-magnitude values', 'These are not taken from any specific sensor'],
-    ['Rolling readout samples each row at a different time; a global shutter samples all rows at once', 'VERIFIED', 'CMOS readout principle', 'Readout-time slider is a teaching range'],
-    ['ISP stage order: black level → demosaic → WB → NR → colour → tone → sharpen → encode', 'SIMPLIFIED', 'Representative pipeline', 'Real pipelines are proprietary and vary in order and method'],
-    ['Specific camera models, internal layouts and AF specifications', 'UNKNOWN', 'Deliberately not included', 'To be added only from manufacturer documentation'],
+    ['Exposure value EV = log₂(N²/t) at ISO 100; each stop doubles or halves the light', 'VERIFIED', 'Standard photographic definition (exposure value)', 'Ignores lens transmission (T-stops) and vignetting', 'https://en.wikipedia.org/wiki/Exposure_value'],
+    ['Refraction at each surface obeys Snell\'s law n₁ sin θ₁ = n₂ sin θ₂; the singlet\'s traced focal length matches the thick-lens lensmaker\'s equation (50.84 mm)', 'VERIFIED', 'Textbook optics; checked numerically in testing', 'The lab traces 2D meridional rays only, with no skew rays, coatings or ghosting', ''],
+    ['Glass index varies with wavelength; modelled with a two-term Cauchy fit from nd and Abbe number Vd', 'SIMPLIFIED', 'Abbe-number definition, Cauchy approximation', 'Within about 0.0004 of catalogue nF/nC for N-SF10', ''],
+    ['Achromatic doublet: R = 33.3 / −22.3 / −291.1 mm, centre thickness 9.0 + 2.5 mm, N-BAF10 + N-SF10, EFL 50.2 mm, BFL 43.4 mm. Traced in the lab: EFL 50.1 mm, BFL 43.4 mm', 'VERIFIED', 'Thorlabs AC254-050-A catalogue table, ' + ACC, 'Dispersion is fitted with a 2-term Cauchy model', 'https://www.thorlabs.com/newgrouppage9.cfm?objectgroup_id=120'],
+    ['Airy disk diameter ≈ 2.44·λ·N', 'VERIFIED', 'Diffraction theory for a circular aperture', 'Assumes an aberration-free lens', 'https://en.wikipedia.org/wiki/Airy_disk'],
+    ['DoF uses the hyperfocal formula H = f²/(N·c) + f and a CoC of 0.030 mm for full frame', 'VERIFIED', 'Standard thin-lens DoF model', 'The CoC is a viewing-condition convention, not a physical constant', 'https://en.wikipedia.org/wiki/Depth_of_field'],
+    ['Flange distances: Canon EF 44, Nikon F 46.5, Canon RF 20, Sony E 18, Fujifilm X 17.7, Nikon Z 16, MFT 19.25 mm', 'VERIFIED', 'Published mount specifications, ' + ACC, 'L-Mount is listed as 20 mm; some sources give 19 mm', 'https://en.wikipedia.org/wiki/Flange_focal_distance'],
+    ['Mirrorless mechanical shutter: open for live view → front curtain closes → opens to expose → rear curtain closes. EFCS starts the exposure electronically and ends it with the rear curtain', 'VERIFIED', 'Sony support article "What is the electronic front curtain shutter function?", ' + ACC, 'Readout timing and reset behaviour vary by model', 'https://www.sony.co.uk/electronics/support/articles/00018997'],
+    ['DSLR OVF AF uses a sub-mirror and a dedicated phase-detect module in the base of the mirror box; metering sensor near the pentaprism', 'VERIFIED', 'Camera patents (e.g. US 8,305,449) and Photography Life, ' + ACC, 'Layouts vary; the 3D geometry is illustrative', 'https://photographylife.com/how-phase-detection-autofocus-works'],
+    ['Contrast-detection AF gives no direction information and must hunt; phase detection gives direction and amount', 'VERIFIED', 'Stanford CS178 autofocus applet (Levoy), ' + ACC, 'Lens speed and timing in the lab are illustrative', 'https://graphics.stanford.edu/courses/cs178/applets/autofocusCD.html'],
+    ['Lens IS corrects pitch and yaw (angle shake) and cannot correct roll; IBIS can work in up to five axes (X, Y, pitch, yaw, roll)', 'VERIFIED', 'Canon Global "Image Stabilizer" story, ' + ACC, 'The correction percentages and shake model are SIMPLIFIED', 'https://global.canon/en/quality/story/2023-image-stabilizer.html'],
+    ['Stabilisation cannot remove blur caused by the subject moving', 'VERIFIED', 'Follows from the physics: IS measures camera motion only', '', 'https://en.wikipedia.org/wiki/Image_stabilization'],
+    ['Above the flash sync speed (typically 1/180–1/250 s) the curtains form a slit and a single flash leaves a dark band; HSS pulses the flash through the whole curtain travel', 'VERIFIED', 'Fujifilm "What is sync speed?" and Canon X-sync glossary, ' + ACC, 'The lab uses a 1/250 s curtain travel time', 'https://www.fujifilm-x.com/en-gb/learning-centre/what-is-sync-speed'],
+    ['Exposure at fast speeds is made by a travelling slit; slit width ∝ exposure time', 'VERIFIED', 'Focal-plane shutter principle', 'Curtain travel time in the 3D timeline is illustrative', 'https://en.wikipedia.org/wiki/Focal-plane_shutter'],
+    ['Bayer filter: half green, a quarter red, a quarter blue, because luminance detail is concentrated near green', 'VERIFIED', 'Bayer, US Patent 3,971,065 (1976)', '', 'https://patents.google.com/patent/US3971065A'],
+    ['Photon shot noise is Poisson (σ = √N); read noise is added in quadrature', 'VERIFIED', 'Standard sensor noise model', 'Ignores dark current, PRNU and pattern noise', 'https://en.wikipedia.org/wiki/Shot_noise'],
+    ['Full well 40 000 e⁻, read noise 3 e⁻, 14-bit ADC', 'ILLUSTRATIVE', 'Plausible order-of-magnitude values', 'These are not taken from any specific sensor', ''],
+    ['Rolling readout samples each row at a different time; a global shutter samples all rows at once', 'VERIFIED', 'CMOS readout principle', 'Readout-time slider is a teaching range', 'https://en.wikipedia.org/wiki/Rolling_shutter'],
+    ['ISP stage order: black level → demosaic → WB → NR → colour → tone → sharpen → encode', 'SIMPLIFIED', 'Representative pipeline', 'Real pipelines are proprietary and vary in order and method', ''],
+    ['EXIF tags read by the autopsy (e.g. ExposureTime 0x829A, FNumber 0x829D, ISO 0x8827, FocalLengthIn35mmFilm 0xA405)', 'VERIFIED', 'Exif / TIFF tag reference, ' + ACC, 'Maker notes are not decoded', 'https://awaresystems.be/imaging/tiff/tifftags/privateifd/exif.html'],
+    ['Subsystem dependency map, reassembly order and buffer figures', 'ILLUSTRATIVE', 'Generic engineering model', 'Real layouts and firmware are not published', ''],
+    ['The 3D body and 70–200 mm f/2.8-class lens', 'ILLUSTRATIVE', 'Generic professional proportions; fictional IN·SIGHT branding', 'Not a copy of any manufacturer\'s product', ''],
+    ['Specifications of particular camera models', 'UNKNOWN', 'Deliberately not included', 'To be added only from manufacturer documentation', ''],
   ];
   function renderClaims() {
-    $('#claimTable tbody').innerHTML = CLAIMS.map(c => `<tr><td>${c[0]}</td><td>${tag(c[1])}</td><td class="muted">${c[2]}</td><td class="muted">${c[3]}</td></tr>`).join('');
+    $('#claimTable tbody').innerHTML = CLAIMS.map(c => `<tr><td>${c[0]}</td><td>${tag(c[1])}</td><td class="muted">${c[2]}${c[4] ? `<br><a href="${c[4]}" target="_blank" rel="noopener">${new URL(c[4]).hostname.replace('www.', '')}</a>` : ''}</td><td class="muted">${c[3]}</td></tr>`).join('');
   }
 
   /* ---------- routing ---------- */
@@ -139,7 +167,7 @@ const App = (() => {
 
   function start() {
     renderXP(); renderModules(); renderBadges(); renderClaims();
-    ['shutter', 'light', 'sensor', 'exposure', 'build'].forEach(renderQuiz);
+    ['shutter', 'light', 'sensor', 'exposure', 'build', 'focus', 'inside', 'autopsy'].forEach(renderQuiz);
     window.addEventListener('hashchange', route); route();
   }
   return { start, register, award, toast, tag, isActive: n => current === n };

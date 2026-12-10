@@ -47,7 +47,7 @@
     M.metal = new S({ color: 0x9ba1a8, roughness: .32, metalness: .85 });
     M.dark = new S({ color: 0x2a2d31, roughness: .5, metalness: .5, side: THREE.DoubleSide });
     M.glass = new S({ color: 0xa8d8ff, roughness: .05, metalness: .1, transparent: true, opacity: .38, side: THREE.DoubleSide, depthWrite: false });
-    M.glassSolid = new S({ color: 0x86b8e0, roughness: .1, metalness: .2, transparent: true, opacity: .55, side: THREE.DoubleSide });
+    M.glassSolid = new S({ color: 0x24364a, roughness: .03, metalness: .7, transparent: true, opacity: .6, side: THREE.DoubleSide, emissive: 0x1a1030, emissiveIntensity: .25 });
     M.barrel = new S({ color: 0x18191b, roughness: .6, metalness: .3, side: THREE.DoubleSide, transparent: true });
     M.ring = new S({ color: 0x26282b, roughness: .85, metalness: .1, transparent: true });
     M.curtain = new S({ color: 0x0c0c0d, roughness: .45, metalness: .6, side: THREE.DoubleSide });
@@ -197,9 +197,9 @@
     ltxt.rotation.y = Math.PI / 2; ltxt.rotation.z = Math.PI / 2; ltxt.position.set(4.08, ly, LZ + 9.0); ltxt.rotation.set(0, Math.PI / 2, 0); ltxt.position.set(4.12, ly + .6, LZ + 4.5);
     add('barrel', ltxt, [0, 0, 12]);
     // switch panel on the side
-    const sw = new THREE.Group(); const swp = box(.3, 1.5, 3.0, M.dark); sw.add(swp);
-    [-.9, 0, .9].forEach(z => { const k = box(.2, .35, .6, M.metal); k.position.set(.18, .2, z); sw.add(k); });
-    sw.position.set(-3.95, ly + .6, LZ + 4.3); sw.rotation.z = .25; add('barrel', sw, [0, 0, 12]);
+    const sw = new THREE.Group(); const swp = box(.16, 1.3, 2.8, M.dark); sw.add(swp);
+    [-.9, 0, .9].forEach(z => { const k = box(.12, .3, .5, M.metal); k.position.set(-.1, .15, z); sw.add(k); });
+    sw.position.set(-3.88, ly + .9, LZ + 4.2); sw.rotation.z = -Math.atan2(.9, 3.88); add('barrel', sw, [0, 0, 12]);
     // tripod collar and foot
     const collarG = new THREE.Group();
     const collar = cyl(4.15, 4.15, 1.6, M.barrel, 96, true); collar.rotation.x = Math.PI / 2; collarG.add(collar);
@@ -319,6 +319,9 @@
     renderer.clippingPlanes = viewMode === 'section' ? [new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0)] : [];
     const op = viewMode === 'external' || viewMode === 'section' ? 1 : (viewMode === 'exploded' ? .9 : .1);
     [M.body, M.rubber, M.barrel, M.ring].forEach(m => { m.transparent = true; m.opacity = op; m.depthWrite = op > .5; m.needsUpdate = true; });
+    // coated glass looks dark from outside; show it as light blue in the see-through views so the groups are easy to read
+    const ext = viewMode === 'external' || viewMode === 'section';
+    M.glassSolid.color.set(ext ? 0x24364a : 0x86b8e0); M.glassSolid.metalness = ext ? .7 : .2; M.glassSolid.emissiveIntensity = ext ? .25 : 0;
     const lensIds = ['barrel', 'element', 'focus', 'aperture', 'mount', 'collar', 'hood'];
     parts.forEach(p => {
       let vis = true;
@@ -640,10 +643,10 @@
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(38, 1, .1, 200); camera.position.set(-14, 8, 18);
     controls = new THREE.OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.minDistance = 3; controls.maxDistance = 70;
-    scene.add(new THREE.HemisphereLight(0xdfe8f5, 0x1a1a1a, .55));
-    const d1 = new THREE.DirectionalLight(0xffffff, .85); d1.position.set(-10, 14, 12); scene.add(d1);
+    scene.add(new THREE.HemisphereLight(0xe4ecf7, 0x202020, .95));
+    const d1 = new THREE.DirectionalLight(0xffffff, 1.2); d1.position.set(-10, 14, 12); scene.add(d1);
     const d2 = new THREE.DirectionalLight(0x9fb8ff, .45); d2.position.set(12, 4, -10); scene.add(d2);
-    const d3 = new THREE.DirectionalLight(0xffe2b8, .55); d3.position.set(6, 10, 20); scene.add(d3);
+    const d3 = new THREE.DirectionalLight(0xffe2b8, .8); d3.position.set(6, 10, 20); scene.add(d3);
     const grid = new THREE.GridHelper(60, 30, 0x2a2e33, 0x1c1f22); grid.position.y = -9.6; scene.add(grid);
     mats(); build(); resetSeq();
     renderer.domElement.addEventListener('pointerdown', e => downAt = [e.clientX, e.clientY]);

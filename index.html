@@ -44,6 +44,9 @@ nav a{white-space:nowrap;text-decoration:none;color:var(--muted);padding:.4em .7
     <a href="#sensor">3 · Sensor &amp; readout</a>
     <a href="#exposure">4 · Exposure</a>
     <a href="#build">5 · Build the photograph</a>
+    <a href="#focus">6 · Focus &amp; stabilise</a>
+    <a href="#inside">7 · Inside the body</a>
+    <a href="#autopsy">8 · Photo autopsy</a>
     <a href="#sources">Sources</a>
   </nav>
   <div class="xp" id="xpPill">0 XP</div>
@@ -318,6 +321,164 @@ nav a{white-space:nowrap;text-decoration:none;color:var(--muted);padding:.4em .7
   <div class="card" id="quiz-build" style="margin-top:16px"></div>
 </section>
 
+<!-- ============ 6 · FOCUS & STABILISE ============ -->
+<style>
+.seg{display:flex;gap:4px;flex-wrap:wrap}.seg button{font-size:.82rem;padding:.35em .65em}
+.stat{font:500 .82rem/1.6 "IBM Plex Mono",monospace;color:var(--muted)}.stat b{color:var(--text)}
+.crops{display:flex;gap:12px;flex-wrap:wrap}.crops figure{margin:0}.crops canvas{width:240px;height:240px;image-rendering:pixelated;border:1px solid var(--line);border-radius:6px;background:#000}
+.crops figcaption{font-size:.78rem;color:var(--muted);margin-top:4px}
+</style>
+<section class="view" id="view-focus">
+  <h2>Focus &amp; stabilise</h2>
+  <p class="muted" style="max-width:75ch">Two control systems that run before and during every exposure. Autofocus decides where the lens should be. Stabilisation cancels the shake of your hands. Both are closed loops that measure, correct and measure again.</p>
+  <div class="grid2">
+    <div class="card">
+      <h3>Autofocus lab <span class="tag SIMPLIFIED">SIMPLIFIED</span></h3>
+      <canvas id="afCanvas" width="720" height="330" style="width:100%;border-radius:8px"></canvas>
+      <p id="afMsg" class="small" style="min-height:2.6em;margin-top:8px"></p>
+      <div class="row" style="margin-top:4px"><button class="primary" id="afGo">Half-press to focus</button><button id="afDefocus">Throw focus off</button></div>
+      <div class="ctl" id="afManualRow" hidden><label>Focus ring <b>manual</b></label><input type="range" id="afManual" min="0" max="100" value="20"></div>
+    </div>
+    <div class="card">
+      <div class="ctl"><label>Method</label><div class="seg" id="afMethod"><button data-v="pdaf" class="on">Phase detection</button><button data-v="cdaf">Contrast detection</button><button data-v="hybrid">Hybrid</button></div></div>
+      <div class="ctl"><label>Mode</label><div class="seg" id="afMode"><button data-v="afs" class="on">AF-S (single)</button><button data-v="afc">AF-C (continuous)</button><button data-v="mf">MF</button></div></div>
+      <div class="ctl"><label>Subject</label><div class="seg" id="afSubject"><button data-v="static" class="on">Standing still, 3 m</button><button data-v="approach">Running towards you</button></div></div>
+      <div class="ctl"><label>Camera</label><div class="seg" id="afArch"><button data-v="mirrorless" class="on">Mirrorless</button><button data-v="dslr">DSLR</button></div></div>
+      <p class="small" id="afArchNote"></p>
+      <div class="stat" id="afStats"></div>
+      <p class="small muted" style="margin-top:10px">85 mm f/2 lens, full-frame circle of confusion 0.03 mm. The focus-motor speed and the 60-readings-per-second rate are illustrative. Real cameras also predict a moving subject's path, which this model leaves out.</p>
+    </div>
+  </div>
+  <div class="grid2" style="margin-top:16px">
+    <div class="card">
+      <h3>Image stabilisation lab <span class="tag SIMPLIFIED">SIMPLIFIED</span></h3>
+      <p class="small muted">Two 100% crops from a 24-megapixel full-frame sensor (6 µm pixels): one from the centre with a walking person, one from the far corner. Each crop builds up the exposure from 48 moments while your hands shake.</p>
+      <div class="crops"><figure><canvas id="isCentre" width="120" height="120"></canvas><figcaption>Centre crop (100%)</figcaption></figure><figure><canvas id="isCorner" width="120" height="120"></canvas><figcaption>Corner crop (100%)</figcaption></figure></div>
+      <div class="stat" id="isStats" style="margin-top:10px"></div>
+      <p id="isTip" class="small" style="min-height:2.4em"></p>
+    </div>
+    <div class="card">
+      <div class="ctl"><label>Stabiliser</label><div class="seg" id="isMode"><button data-m="off" class="on">Off</button><button data-m="ois">Lens IS (OIS)</button><button data-m="ibis">In-body (IBIS)</button><button data-m="both">Both</button></div></div>
+      <div class="ctl"><label>Focal length <b id="isFV"></b></label><input type="range" id="isF" min="0" max="7" value="3"></div>
+      <div class="ctl"><label>Shutter speed <b id="isTV"></b></label><input type="range" id="isT" min="0" max="7" value="2"></div>
+      <div class="ctl"><label>Pitch / yaw shake <b id="isShakeV"></b></label><input type="range" id="isShake" min="0" max="8" value="4"></div>
+      <div class="ctl"><label>Roll shake (twist) <b id="isRollV"></b></label><input type="range" id="isRoll" min="0" max="8" value="4"></div>
+      <div class="ctl"><label>X / Y shift <b id="isTransV"></b></label><input type="range" id="isTrans" min="0" max="8" value="4"></div>
+      <div class="ctl"><label>Subject distance <b id="isDistV"></b></label><input type="range" id="isDist" min="0" max="7" value="5"></div>
+      <div class="ctl"><label>Subject walking speed <b id="isSubjV"></b></label><input type="range" id="isSubj" min="0" max="8" value="0"></div>
+      <button id="isAgain">Shoot again (new shake)</button>
+      <p class="small muted" style="margin-top:10px"><b>Lens IS</b> moves a floating lens group, which corrects pitch and yaw (and on some lenses, shift). It cannot correct roll, because shifting a group moves the image but cannot rotate it. <b>IBIS</b> moves the sensor in up to five axes: pitch, yaw, roll, X and Y. Neither can freeze a moving subject. The 90–95% correction is a teaching value; real performance is measured in stops under the CIPA standard.</p>
+    </div>
+  </div>
+  <div class="card" id="quiz-focus" style="margin-top:16px"></div>
+</section>
+
+<!-- ============ 7 · INSIDE THE BODY ============ -->
+<style>
+#twinSvg{width:100%;height:auto;background:#15171a;border-radius:8px}
+.td{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:700px){.td{grid-template-columns:1fr}}
+#tdBin{display:flex;flex-wrap:wrap;gap:6px}#tdBin button{font-size:.84rem}
+#tdDone{margin:0;padding:0;list-style:none}#tdDone li{padding:5px 0;border-bottom:1px solid var(--line);font-size:.88rem}#tdDone .mono{color:var(--accent);margin-right:6px}
+.cmp{width:100%;border-collapse:collapse;font-size:.86rem}.cmp th,.cmp td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}.cmp th{color:var(--muted);font-weight:500}
+.mrow{display:grid;grid-template-columns:150px 100px 1fr 70px;gap:8px;align-items:center;padding:4px 0;font-size:.86rem}.mbar{height:8px;background:var(--panel2);border-radius:4px;overflow:hidden}.mbar i{display:block;height:100%}
+@media(max-width:600px){.mrow{grid-template-columns:110px 1fr 64px}.mrow>span:nth-child(2){display:none}}
+</style>
+<section class="view" id="view-inside">
+  <h2>Inside the body</h2>
+  <p class="muted" style="max-width:75ch">A camera is a set of subsystems that depend on each other. Break one and see what else stops working, put a body back together in the right order, and see why flash and burst shooting have limits.</p>
+  <div class="grid2">
+    <div class="card">
+      <h3>Digital twin: dependency map <span class="tag ILLUSTRATIVE">ILLUSTRATIVE</span></h3>
+      <svg id="twinSvg" viewBox="0 0 640 420"></svg>
+      <p class="small muted">Arrows point from a subsystem to what it needs. Select a box to highlight what it depends on (grey) and what depends on it (green).</p>
+    </div>
+    <div class="card">
+      <div id="twinInfo"><h3>Subsystem</h3><p class="muted small">Select a box on the map.</p></div>
+      <div id="twinFault" class="small" style="margin-top:12px"></div>
+      <button id="twinReset" style="margin-top:10px">Repair everything</button>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>Reassembly challenge <span class="tag ILLUSTRATIVE">ILLUSTRATIVE</span></h3>
+    <p class="small muted">A generic mirrorless body has been taken apart. Fit the parts back in a working order. You can see where each part sits in the 3D model's <a href="#shutter">Exploded view</a>.</p>
+    <div class="td"><div><div class="small muted" style="margin-bottom:6px">Parts on the bench</div><div id="tdBin"></div></div><div><div class="small muted" style="margin-bottom:6px">Fitted so far</div><ol id="tdDone"></ol></div></div>
+    <p id="tdMsg" class="small" style="margin-top:10px;min-height:2.4em"></p>
+    <button id="tdReset">Start again</button>
+  </div>
+  <div class="grid2" style="margin-top:16px">
+    <div class="card">
+      <h3>Flash sync <span class="tag SIMPLIFIED">SIMPLIFIED</span></h3>
+      <canvas id="fsCanvas" width="680" height="270" style="width:100%;border-radius:8px"></canvas>
+      <div class="ctl"><label>Shutter speed <b id="fsTV"></b></label><input type="range" id="fsT" min="0" max="10" value="4"></div>
+      <div class="ctl"><label>Flash mode</label><select id="fsMode"><option value="single">Normal flash (one burst)</option><option value="hss">High-speed sync (pulsed)</option></select></div>
+      <p id="fsNote" class="small"></p>
+      <p class="small muted">The curtains here take 1/250 s to cross the frame, which sets the sync speed. Real cameras are typically around 1/180 to 1/250 s.</p>
+    </div>
+    <div class="card">
+      <h3>Burst shooting and the buffer <span class="tag SIMPLIFIED">SIMPLIFIED</span></h3>
+      <canvas id="bfCanvas" width="520" height="220" style="width:100%;border-radius:8px"></canvas>
+      <div class="ctl"><label>Burst rate <b id="bfFpsV"></b></label><input type="range" id="bfFps" min="3" max="40" value="20"></div>
+      <div class="ctl"><label>File size <b id="bfSizeV"></b></label><input type="range" id="bfSize" min="10" max="90" value="45"></div>
+      <div class="ctl"><label>Buffer memory <b id="bfBufV"></b></label><input type="range" id="bfBuf" min="1" max="12" value="4"></div>
+      <div class="ctl"><label>Card write speed <b id="bfWriteV"></b></label><input type="range" id="bfWrite" min="30" max="1500" step="10" value="300"></div>
+      <p id="bfNote" class="small"></p>
+      <p class="small muted">Frames before slowdown = buffer ÷ (file size − write speed ÷ frame rate). The values are illustrative, not from a specific camera.</p>
+    </div>
+  </div>
+  <div class="grid2" style="margin-top:16px">
+    <div class="card">
+      <h3>DSLR vs mirrorless</h3>
+      <table class="cmp"><thead><tr><th></th><th>DSLR</th><th>Mirrorless</th></tr></thead><tbody>
+        <tr><td class="muted">Viewfinder</td><td>Optical: mirror, focusing screen and pentaprism</td><td>Electronic: a live feed from the sensor</td></tr>
+        <tr><td class="muted">AF through the finder</td><td>Separate phase-detect module, fed by a sub-mirror</td><td>Phase-detect and contrast information from the main sensor</td></tr>
+        <tr><td class="muted">Metering</td><td>Separate sensor in the prism housing</td><td>Main image sensor</td></tr>
+        <tr><td class="muted">Shutter between shots</td><td>Closed, with the mirror down</td><td>Open, so the sensor can feed live view</td></tr>
+        <tr><td class="muted">Exposure preview</td><td>No: the finder shows the optical scene</td><td>Yes: brightness and white balance shown before the shot</td></tr>
+        <tr><td class="muted">Flange distance</td><td>About 44–46.5 mm, to clear the mirror</td><td>About 16–20 mm</td></tr>
+        <tr><td class="muted">Blackout</td><td>Mirror flips up for every shot</td><td>Depends on readout and display design</td></tr>
+      </tbody></table>
+      <p class="small muted">Run both sequences side by side in <a href="#shutter">Press the shutter</a>.</p>
+    </div>
+    <div class="card">
+      <h3>Lens mount flange distances <span class="tag VERIFIED">VERIFIED</span></h3>
+      <div id="mountTable"></div>
+      <p class="small muted">Flange focal distance runs from the mount face to the sensor. A short distance leaves room for adapters: a mirrorless body can take DSLR lenses on an adapter that fills the gap, but not the other way round. *Some sources give 19 mm for L-Mount.</p>
+    </div>
+  </div>
+  <div class="card" id="quiz-inside" style="margin-top:16px"></div>
+</section>
+
+<!-- ============ 8 · PHOTOGRAPH AUTOPSY ============ -->
+<style>
+.ap{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.ap table{width:100%;border-collapse:collapse;font-size:.86rem}.ap td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}.ap td:first-child{width:42%}
+.ap td.warn{color:#e0a46c}.ap td.est{color:var(--accent2)}
+#apPreview{max-width:100%;max-height:260px;border-radius:8px;display:block;margin-top:10px}
+</style>
+<section class="view" id="view-autopsy">
+  <h2>Photograph autopsy</h2>
+  <p class="muted" style="max-width:75ch">Open a JPEG and the lab separates four kinds of information: what the file <b>records</b>, what can be <b>measured</b> from its pixels, what can only be <b>estimated</b>, and what <b>cannot be known</b> from the file. The photo is read in your browser and never uploaded.</p>
+  <div class="grid2">
+    <div class="card">
+      <div class="row"><label class="row" style="gap:8px"><input type="file" id="apFile" accept="image/jpeg"></label><button id="apSample">Use a sample</button></div>
+      <p id="apErr" class="small" style="color:#e06c6c"></p>
+      <img id="apPreview" alt="The photo being examined" hidden>
+    </div>
+    <div class="card">
+      <h3>Measured from the pixels</h3>
+      <canvas id="apHist" width="320" height="90" style="width:100%;border-radius:6px"></canvas>
+      <table class="small" style="width:100%"><tbody id="apMeasured"></tbody></table>
+      <div class="ctl" style="margin-top:10px"><label>Assumed subject distance, for depth of field <b id="apDistV">5 m</b></label><input type="range" id="apDist" min="1" max="50" value="5"></div>
+    </div>
+  </div>
+  <div class="ap" style="margin-top:16px">
+    <div class="card"><h3>Recorded in the file <span class="tag VERIFIED">METADATA</span></h3><table><tbody id="apRecorded"><tr><td class="muted" colspan="2">Open a photo or use the sample.</td></tr></tbody></table></div>
+    <div class="card"><h3>Estimated from the metadata <span class="tag SIMPLIFIED">INFERRED</span></h3><table><tbody id="apEstimated"></tbody></table></div>
+    <div class="card"><h3>Cannot be known from this file <span class="tag UNKNOWN">UNKNOWN</span></h3><ul id="apUnknown" class="small"></ul></div>
+  </div>
+  <div class="card" id="quiz-autopsy" style="margin-top:16px"></div>
+</section>
+
 <!-- ============ SOURCES ============ -->
 <style>
 table{width:100%;border-collapse:collapse;font-size:.84rem}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:500}
@@ -325,8 +486,8 @@ table{width:100%;border-collapse:collapse;font-size:.84rem}th,td{text-align:left
 </style>
 <section class="view" id="view-sources">
   <h2>Sources &amp; claim register</h2>
-  <p class="muted" style="max-width:75ch">Every technical claim the lab relies on is listed here with how confident we are in it. The references are secondary sources, like textbook physics and encyclopaedia entries. They have not yet been checked against manufacturer documentation, so nothing specific to one camera model appears anywhere in the lab.</p>
-  <div class="card tblwrap"><table id="claimTable"><thead><tr><th>Claim</th><th>Status</th><th>Basis</th><th>Limitations</th></tr></thead><tbody></tbody></table></div>
+  <p class="muted" style="max-width:75ch">Every technical claim the lab relies on is listed here with how confident we are in it. Where a claim was checked against a source, the source is linked with the date it was accessed. Some rows are standard textbook physics. Nothing specific to one camera model appears anywhere in the lab.</p>
+  <div class="card tblwrap"><table id="claimTable"><thead><tr><th>Claim</th><th>Status</th><th>Source</th><th>Limitations</th></tr></thead><tbody></tbody></table></div>
 </section>
 
 <style>
@@ -338,12 +499,15 @@ table{width:100%;border-collapse:collapse;font-size:.84rem}th,td{text-align:left
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="js/app.js?v=5"></script>
-<script src="js/camera3d.js?v=5"></script>
-<script src="js/optics.js?v=5"></script>
-<script src="js/sensor.js?v=5"></script>
-<script src="js/exposure.js?v=5"></script>
-<script src="js/isp.js?v=5"></script>
+<script src="js/app.js?v=7"></script>
+<script src="js/camera3d.js?v=7"></script>
+<script src="js/optics.js?v=7"></script>
+<script src="js/sensor.js?v=7"></script>
+<script src="js/exposure.js?v=7"></script>
+<script src="js/isp.js?v=7"></script>
+<script src="js/focus.js?v=7"></script>
+<script src="js/inside.js?v=7"></script>
+<script src="js/autopsy.js?v=7"></script>
 <script>App.start();</script>
 </body>
 </html>
