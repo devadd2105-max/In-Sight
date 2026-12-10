@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inside the Camera — Engineering Lab</title>
+<meta name="claude:search" content="An interactive camera engineering laboratory that shows what happens inside a digital camera when the shutter is pressed. Learners rotate a 3D mirrorless or DSLR camera, step through the capture timeline, trace light rays through lens elements, simulate sensor noise and rolling shutter, balance exposure, and follow raw sensor data through an image-processing pipeline. Dark, technical, lab-style interface with quizzes and experience points, like a digital twin or engineering simulator for photography.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Plan: charcoal lab, one amber accent (AF-assist lamp), three accuracy colours. Plex Sans for text, Plex Mono for readouts. */
+:root{--bg:#111214;--panel:#191b1e;--panel2:#202327;--line:#2c3035;--text:#e7e6e2;--muted:#9aa0a6;--accent:#e6a23c;--accent2:#f0c27a;--ver:#6fbf8a;--sim:#e6a23c;--ill:#7aa7e0;--unk:#b07ad6;--bad:#e06c6c;--r:10px}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 "IBM Plex Sans",system-ui,sans-serif}
+h1,h2,h3{font-weight:600;letter-spacing:-.01em;margin:0 0 .4em}h2{font-size:1.45rem}h3{font-size:1.02rem}p{margin:.3em 0 .8em}a{color:var(--accent2)}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}.muted{color:var(--muted)}.small{font-size:.83rem}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:.45em .8em}button:hover{border-color:#47505a}button.on,button.primary{background:var(--accent);color:#1a1205;border-color:var(--accent);font-weight:600}
+select{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:.35em .5em}input[type=range]{width:100%;accent-color:var(--accent)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.tag{display:inline-block;font:500 .68rem/1 "IBM Plex Mono",monospace;letter-spacing:.06em;padding:.32em .5em;border-radius:5px;border:1px solid currentColor;vertical-align:middle}
+.tag.VERIFIED{color:var(--ver)}.tag.SIMPLIFIED{color:var(--sim)}.tag.ILLUSTRATIVE{color:var(--ill)}.tag.UNKNOWN{color:var(--unk)}
+.view{display:none;max-width:1320px;margin:0 auto;padding:18px 16px 60px}.view.active{display:block}
+.ctl{margin:.55em 0}.ctl label{display:flex;justify-content:space-between;font-size:.86rem;color:var(--muted)}.ctl label b{color:var(--text);font:500 .86rem "IBM Plex Mono",monospace}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:16px}@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+canvas{display:block;max-width:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{position:sticky;top:0;z-index:20;background:rgba(17,18,20,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.hbar{max-width:1320px;margin:0 auto;display:flex;align-items:center;gap:14px;padding:10px 16px}
+.brand{font-weight:600;white-space:nowrap}.brand span{color:var(--accent)}
+nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1}nav::-webkit-scrollbar{display:none}
+nav a{white-space:nowrap;text-decoration:none;color:var(--muted);padding:.4em .7em;border-radius:7px;font-size:.88rem}nav a.on{color:var(--text);background:var(--panel2)}
+.xp{white-space:nowrap;font:500 .8rem "IBM Plex Mono",monospace;color:var(--accent2);border:1px solid var(--line);border-radius:20px;padding:.3em .7em}
+</style>
+<header><div class="hbar">
+  <div class="brand">Inside the <span>Camera</span></div>
+  <nav id="nav">
+    <a href="#overview">Overview</a>
+    <a href="#shutter">1 · Press the shutter</a>
+    <a href="#light">2 · Follow the light</a>
+    <a href="#sensor">3 · Sensor &amp; readout</a>
+    <a href="#exposure">4 · Exposure</a>
+    <a href="#build">5 · Build the photograph</a>
+    <a href="#sources">Sources</a>
+  </nav>
+  <div class="xp" id="xpPill">0 XP</div>
+</div></header>
+
+<!-- ============ OVERVIEW ============ -->
+<style>
+.hero{padding:26px 0 10px}.hero h1{font-size:clamp(1.8rem,4vw,2.8rem);line-height:1.1;max-width:22ch}
+.trio{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:18px 0}
+.trio a{text-decoration:none;color:inherit}.trio .card:hover{border-color:var(--accent)}
+.trio .num{font:500 .75rem "IBM Plex Mono",monospace;color:var(--accent)}
+.mods{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px}
+.mod{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.st{font:500 .7rem "IBM Plex Mono",monospace;white-space:nowrap}.st.b{color:var(--ver)}.st.p{color:var(--sim)}.st.n{color:var(--muted)}
+.legend{display:grid;gap:8px;margin-top:10px}.badges{display:flex;gap:8px;flex-wrap:wrap}.badge{border:1px dashed var(--line);border-radius:8px;padding:6px 10px;font-size:.82rem;color:var(--muted)}.badge.got{border-style:solid;border-color:var(--accent);color:var(--accent2)}
+</style>
+<section class="view" id="view-overview">
+  <div class="hero">
+    <h1>What actually happens when you press the shutter?</h1>
+    <p class="muted" style="max-width:68ch">This lab is a working model of a digital camera, built to show how it works rather than how to take better photos. You can follow the light from the scene through the lens and onto the sensor, then watch the sensor's signal become a photograph. Every explanation and simulation is labelled by how closely it matches real hardware.</p>
+  </div>
+  <div class="trio">
+    <a href="#shutter"><div class="card"><div class="num">EXPERIENCE 01</div><h3>Press the shutter</h3><p class="muted small">Rotate a 3D mirrorless or DSLR camera and fire it. Then step through every stage on a timeline: autofocus, metering, curtain travel, readout, processing and writing to the card.</p></div></a>
+    <a href="#light"><div class="card"><div class="num">EXPERIENCE 02</div><h3>Follow the light</h3><p class="muted small">Ray-trace light through real lens surfaces using Snell's law. Watch chromatic and spherical aberration, vignetting, focus and diffraction appear.</p></div></a>
+    <a href="#build"><div class="card"><div class="num">EXPERIENCE 03</div><h3>Build the photograph</h3><p class="muted small">Start from simulated 14-bit Bayer data. Then apply black level, demosaicing, white balance, noise reduction, colour, tone, sharpening and JPEG encoding, one stage at a time.</p></div></a>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h3>Curriculum</h3>
+      <p class="muted small">Modules are marked by how much is really built. Nothing listed as built is a placeholder.</p>
+      <div class="mods" id="modList"></div>
+    </div>
+    <div class="card">
+      <h3>How accurate is this?</h3>
+      <div class="legend">
+        <div><span class="tag VERIFIED">VERIFIED</span> <span class="small">Standard physics or documented fact, such as Snell's law, the exposure value equation or depth-of-field formulas.</span></div>
+        <div><span class="tag SIMPLIFIED">SIMPLIFIED</span> <span class="small">A real mechanism, reduced so it can be taught. The order is right, but the timing or detail varies between cameras.</span></div>
+        <div><span class="tag ILLUSTRATIVE">ILLUSTRATIVE</span> <span class="small">Conceptual geometry. The 3D camera is generic and is not a copy of any real model.</span></div>
+        <div><span class="tag UNKNOWN">UNKNOWN</span> <span class="small">Not enough reliable evidence, so the value is left out instead of guessed.</span></div>
+      </div>
+      <h3 style="margin-top:18px">Badges</h3>
+      <div class="badges" id="badgeList"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 1 · PRESS THE SHUTTER ============ -->
+<style>
+.stage3d{position:relative;height:min(62vh,560px);min-height:360px;background:radial-gradient(ellipse at 50% 40%,#22262b,#121315 70%);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;touch-action:none}
+.stage3d canvas{width:100%!important;height:100%!important}
+.ovl{position:absolute;left:10px;right:10px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}.ovl>*{pointer-events:auto}.ovl.top{top:10px}.ovl.bot{bottom:10px;justify-content:space-between;align-items:flex-end}
+.ovl button{font-size:.78rem;padding:.35em .6em;background:rgba(32,35,39,.88)}.ovl button.on{background:var(--accent)}
+.readout{font:500 .78rem "IBM Plex Mono",monospace;background:rgba(17,18,20,.85);border:1px solid var(--line);border-radius:8px;padding:6px 9px;line-height:1.5}
+.shutterBtn{width:88px;height:88px;border-radius:50%;border:2px solid var(--accent);background:radial-gradient(circle at 40% 35%,#3a3f45,#1c1f22);color:var(--accent2);font:600 .72rem "IBM Plex Mono",monospace;flex:none}
+.shutterBtn:active{transform:scale(.96)}
+.steps{list-style:none;margin:8px 0 0;padding:0;max-height:290px;overflow:auto;border-top:1px solid var(--line)}
+.steps li{display:grid;grid-template-columns:26px 1fr;gap:6px;padding:7px 4px;border-bottom:1px solid var(--line);font-size:.86rem;color:var(--muted);cursor:pointer}
+.steps li .n{font:500 .75rem "IBM Plex Mono",monospace}.steps li.done{color:#c9c7c1}.steps li.cur{color:var(--text);background:rgba(230,162,60,.08)}.steps li.cur .n{color:var(--accent)}
+.explain{min-height:120px}.info h3{margin-top:2px}
+.tl{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;margin:10px 0}.tl i{display:block;height:100%;width:0;background:var(--accent)}
+</style>
+<section class="view" id="view-shutter">
+  <h2>Press the shutter</h2>
+  <p class="muted" style="max-width:75ch">Pick a camera design and shutter type, then press the button. Half-press first to focus and meter, or fire it in one go. You can pause or step the timeline, or tap any part of the camera to read about it.</p>
+  <div class="grid2">
+    <div>
+      <div class="stage3d" id="cam3d">
+        <div class="ovl top" id="viewModes">
+          <button data-v="external" class="on">External</button><button data-v="xray">X-ray</button><button data-v="exploded">Exploded</button><button data-v="section">Section cut</button><button data-v="isolate">Isolate part</button><button data-v="lens">Lens only</button><button data-v="sensor">Sensor close-up</button>
+        </div>
+        <div class="ovl bot">
+          <div class="readout" id="camReadout">—</div>
+          <div class="readout"><label><input type="checkbox" id="showRays" checked> light path</label></div>
+        </div>
+      </div>
+      <div class="tl"><i id="tlBar"></i></div>
+      <div class="row">
+        <button id="btnPause">Pause</button><button id="btnStep">Step ▸</button><button id="btnReset">Reset</button>
+        <label class="small muted">Playback <select id="tlSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+        <span class="small muted">All timings are slowed down. Real cameras finish this in milliseconds.</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div class="row" id="archToggle"><button data-a="mirrorless" class="on">Mirrorless</button><button data-a="dslr">DSLR</button></div>
+        <button class="shutterBtn" id="shutterBtn">PRESS</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <label class="small muted">Shutter <select id="shutterType"><option value="mech">Mechanical</option><option value="efcs">Electronic first curtain</option><option value="elec">Fully electronic</option></select></label>
+        <label class="small muted">Speed <select id="shutterSpeed"><option value="2">1/2 s</option><option value="30">1/30 s</option><option value="125" selected>1/125 s</option><option value="1000">1/1000 s</option><option value="4000">1/4000 s</option></select></label>
+        <label class="small muted">Format <select id="fileFmt"><option>JPEG</option><option>HEIF</option><option>RAW</option><option>RAW + JPEG</option></select></label>
+      </div>
+      <div class="row" style="margin-top:8px"><button id="halfBtn">Half-press only</button></div>
+      <ol class="steps" id="stepList"></ol>
+      <div class="explain" id="stepExplain" style="margin-top:12px"></div>
+    </div>
+  </div>
+  <div class="grid2" style="margin-top:16px">
+    <div class="card info" id="partInfo"><h3>Component inspector</h3><p class="muted">Tap any part of the camera. In X-ray or Section cut view you can see and select the parts inside.</p></div>
+    <div class="card" id="quiz-shutter"></div>
+  </div>
+</section>
+
+<!-- ============ 2 · FOLLOW THE LIGHT ============ -->
+<style>
+.optwrap{background:#0e0f11;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:10px}
+.stat{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}.stat .k{font-size:.72rem;color:var(--muted)}.stat .v{font:500 1rem "IBM Plex Mono",monospace}
+</style>
+<section class="view" id="view-light">
+  <h2>Follow the light</h2>
+  <p class="muted" style="max-width:75ch">Each ray is traced exactly through spherical glass surfaces using Snell's law, with glass dispersion included. It is a 2D meridional trace, not a professional optical-design solver. Move the sensor to focus, and use the aperture to see aberrations and vignetting.</p>
+  <div class="grid2">
+    <div>
+      <div class="optwrap"><canvas id="optCanvas" width="1000" height="460"></canvas></div>
+      <div class="stats" id="optStats"></div>
+    </div>
+    <div class="card">
+      <div class="ctl"><label>Lens design</label><select id="optPreset" style="width:100%"><option value="singlet">Single biconvex element (crown glass)</option><option value="doublet" selected>Cemented achromatic doublet</option><option value="custom">Custom single element (edit curvature)</option></select></div>
+      <div id="customCtl" style="display:none">
+        <div class="ctl"><label>Front surface radius R1 <b id="r1v"></b></label><input type="range" id="optR1" min="20" max="200" value="52"></div>
+        <div class="ctl"><label>Rear surface radius R2 <b id="r2v"></b></label><input type="range" id="optR2" min="-200" max="200" value="-52"></div>
+      </div>
+      <div class="ctl"><label>Aperture <b id="optNv"></b></label><input type="range" id="optN" min="0" max="7" value="2" step="1"></div>
+      <div class="ctl"><label>Subject distance <b id="optDv"></b></label><input type="range" id="optD" min="0" max="5" value="5" step="1"></div>
+      <div class="ctl"><label>Field angle (off-axis subject) <b id="optFv"></b></label><input type="range" id="optF" min="0" max="20" value="0" step="1"></div>
+      <div class="ctl"><label>Sensor position (focus) <b id="optSv"></b></label><input type="range" id="optS" min="-60" max="60" value="0" step="1"></div>
+      <div class="row"><button id="optAF" class="primary">Find best focus</button><label class="small"><input type="checkbox" id="optRGB" checked> Red, green and blue rays</label><label class="small"><input type="checkbox" id="optZoom"> Zoom to focus</label></div>
+      <p class="small muted" id="optNote" style="margin-top:10px"></p>
+    </div>
+  </div>
+  <div class="grid2" style="margin-top:16px">
+    <div class="card">
+      <h3>Depth of field calculator <span class="tag VERIFIED">VERIFIED</span></h3>
+      <p class="small muted">These are standard thin-lens formulas using a circle of confusion. They estimate perceived sharpness and are not a hard physical limit.</p>
+      <div class="row">
+        <label class="small muted">Format <select id="dofFmt"><option value="0.030">Full frame (CoC 0.030 mm)</option><option value="0.020">APS-C (0.020 mm)</option><option value="0.015">Micro Four Thirds (0.015 mm)</option></select></label>
+      </div>
+      <div class="ctl"><label>Focal length <b id="dfFv"></b></label><input type="range" id="dfF" min="14" max="300" value="50"></div>
+      <div class="ctl"><label>Aperture <b id="dfNv"></b></label><input type="range" id="dfN" min="0" max="9" value="3" step="1"></div>
+      <div class="ctl"><label>Focus distance <b id="dfSv"></b></label><input type="range" id="dfS" min="0" max="100" value="30"></div>
+      <canvas id="dofCanvas" width="900" height="120" style="margin-top:6px"></canvas>
+      <div class="stats" id="dofStats"></div>
+    </div>
+    <div class="card">
+      <h3>Same position, different focal length</h3>
+      <p class="small muted">The frame each focal length captures on full frame, shown inside the 24 mm view. Angle of view = 2·atan(36 mm ÷ 2f).</p>
+      <canvas id="fovCanvas" width="900" height="560"></canvas>
+    </div>
+  </div>
+  <div class="card" id="quiz-light" style="margin-top:16px"></div>
+</section>
+
+<!-- ============ 3 · SENSOR ============ -->
+<section class="view" id="view-sensor">
+  <h2>Sensor &amp; readout</h2>
+  <p class="muted" style="max-width:75ch">A CMOS sensor counts light. Photons pass through a microlens and a colour filter, then free electrons in a photodiode. Readout turns those electrons into numbers. In this lab you can watch that happen, measure the noise, and see why ISO is not the same as light.</p>
+  <div class="grid2">
+    <div class="card">
+      <h3>Photosites, filters and microlenses <span class="tag ILLUSTRATIVE">ILLUSTRATIVE</span></h3>
+      <div class="row"><button id="phGo" class="primary">Let light in</button><button id="phReset">Empty wells</button><label class="small muted">Light <select id="phRate"><option value="1">Dim</option><option value="3" selected>Normal</option><option value="8">Bright</option></select></label></div>
+      <canvas id="phCanvas" width="900" height="520" style="margin-top:10px"></canvas>
+      <p class="small muted">Left: a 4×4 patch of the Bayer filter pattern, which has two green sites for every red and blue. Right: a cross-section of one pixel. Each photon either passes its filter or is absorbed, and the well fills until it saturates.</p>
+    </div>
+    <div class="card">
+      <h3>Signal, noise and ISO <span class="tag SIMPLIFIED">SIMPLIFIED</span></h3>
+      <div class="ctl"><label>Light reaching sensor (aperture and shutter) <b id="snLv"></b></label><input type="range" id="snL" min="-8" max="4" value="0" step="1"></div>
+      <div class="ctl"><label>ISO (analogue gain) <b id="snIv"></b></label><input type="range" id="snI" min="0" max="8" value="0" step="1"></div>
+      <div class="row" style="gap:14px;align-items:flex-start">
+        <div><canvas id="snPatch" width="160" height="160" style="width:160px;border-radius:6px"></canvas><div class="small muted">grey patch, as recorded</div></div>
+        <div style="flex:1;min-width:180px" id="snStats" class="mono small"></div>
+      </div>
+      <p class="small" id="snExplain"></p>
+      <h3 style="margin-top:12px">Same brightness, different noise</h3>
+      <div class="row" style="gap:12px">
+        <div><canvas id="snA" width="120" height="120" style="width:120px;border-radius:6px"></canvas><div class="small muted">+2 stops light, ISO 100</div></div>
+        <div><canvas id="snB" width="120" height="120" style="width:120px;border-radius:6px"></canvas><div class="small muted">base light, ISO 400</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="grid2" style="margin-top:16px">
+    <div class="card">
+      <h3>Rolling shutter vs global shutter <span class="tag SIMPLIFIED">SIMPLIFIED</span></h3>
+      <div class="row">
+        <label class="small muted">Subject <select id="rsSubj"><option value="prop">Spinning propeller</option><option value="bus">Passing bus</option><option value="pan">Camera pan past poles</option></select></label>
+        <label class="small muted">Readout <select id="rsDir"><option value="down">Top → bottom</option><option value="up">Bottom → top</option></select></label>
+        <label class="small"><input type="checkbox" id="rsGlobal"> Global shutter</label>
+      </div>
+      <div class="ctl"><label>Full-sensor readout time <b id="rsTv"></b></label><input type="range" id="rsT" min="1" max="60" value="25"></div>
+      <div class="row"><button id="rsGo" class="primary">Capture</button></div>
+      <div class="row" style="gap:10px;margin-top:8px;align-items:flex-start">
+        <div style="flex:1;min-width:200px"><canvas id="rsLive" width="320" height="240" style="width:100%;border-radius:6px"></canvas><div class="small muted">Scene in real time</div></div>
+        <div style="flex:1;min-width:200px"><canvas id="rsCap" width="320" height="240" style="width:100%;border-radius:6px"></canvas><div class="small muted">Captured frame (built row by row)</div></div>
+      </div>
+      <p class="small muted">Readout times vary a lot between sensors, from a few milliseconds on fast stacked sensors to tens of milliseconds on older designs. The slider is a teaching range and does not represent any particular camera.</p>
+    </div>
+    <div class="card">
+      <h3>Sensor formats <span class="tag VERIFIED">VERIFIED</span></h3>
+      <canvas id="fmtCanvas" width="900" height="560"></canvas>
+      <p class="small muted">Nominal sizes: full frame 36 × 24 mm, APS-C about 23.5 × 15.6 mm (Canon's version is about 22.3 × 14.9 mm), and Micro Four Thirds 17.3 × 13 mm. Crop factor compares diagonals. It changes angle of view and depth of field for the same framing, but it does not change the lens's focal length.</p>
+    </div>
+  </div>
+  <div class="card" id="quiz-sensor" style="margin-top:16px"></div>
+</section>
+
+<!-- ============ 4 · EXPOSURE ============ -->
+<style>
+.meter{position:relative;height:34px;margin:6px 0 2px;font:500 .7rem "IBM Plex Mono",monospace}
+.meter .scale{position:absolute;inset:0 0 auto 0;height:18px;display:flex;justify-content:space-between;color:var(--muted)}
+.meter .needle{position:absolute;bottom:0;width:3px;height:16px;background:var(--accent);border-radius:2px;transition:left .15s}
+.chal{display:grid;gap:8px}.chal .card{padding:10px 12px}.chal .ok{color:var(--ver)}
+</style>
+<section class="view" id="view-exposure">
+  <h2>Exposure simulator</h2>
+  <p class="muted" style="max-width:75ch">Aperture, shutter speed and ISO are tied together by the exposure value equation, EV = log₂(N²/t). Aperture and shutter speed change how much light reaches the sensor. ISO only amplifies the signal afterwards. The scene, motion blur, background blur and noise below all come from the same numbers.</p>
+  <div class="grid2">
+    <div>
+      <div class="optwrap"><canvas id="exCanvas" width="720" height="480" style="width:100%"></canvas></div>
+      <div class="row" style="margin-top:8px;justify-content:space-between">
+        <label class="small"><input type="checkbox" id="exBlink" checked> Flash clipped highlights</label>
+        <canvas id="exHist" width="300" height="70" style="width:300px;max-width:100%"></canvas>
+      </div>
+      <div class="stats" id="exStats"></div>
+    </div>
+    <div class="card">
+      <div class="row">
+        <label class="small muted">Scene <select id="exScene"><option value="15">Bright sun (EV 15)</option><option value="12" selected>Overcast (EV 12)</option><option value="9">Open shade, late day (EV 9)</option><option value="7">Bright interior (EV 7)</option><option value="3">Night street (EV 3)</option></select></label>
+        <label class="small muted">Mode <select id="exMode"><option value="M">Manual</option><option value="A" selected>Aperture priority</option><option value="S">Shutter priority</option></select></label>
+      </div>
+      <div class="ctl"><label>Aperture <b id="exNv"></b></label><input type="range" id="exN" min="0" max="27" value="6"></div>
+      <div class="ctl"><label>Shutter speed <b id="exTv"></b></label><input type="range" id="exT" min="0" max="51" value="30"></div>
+      <div class="ctl"><label>ISO <b id="exIv"></b></label><input type="range" id="exI" min="0" max="24" value="0"></div>
+      <div class="ctl"><label>Exposure compensation <b id="exCv"></b></label><input type="range" id="exC" min="-9" max="9" value="0"></div>
+      <div class="ctl"><label>Focal length <b id="exFv"></b></label><input type="range" id="exF" min="24" max="200" value="85"></div>
+      <div class="ctl"><label>Subject distance <b id="exDv"></b></label><input type="range" id="exD" min="15" max="200" value="40"></div>
+      <div class="ctl"><label>Subject <b></b></label><select id="exSpeed" style="width:100%"><option value="0">Standing still</option><option value="1.4" selected>Walking (1.4 m/s)</option><option value="7">Cyclist (7 m/s)</option><option value="20">Car (20 m/s)</option></select></div>
+      <div class="small muted" style="margin-top:6px">Exposure meter</div>
+      <div class="meter"><div class="scale"><span>−3</span><span>−2</span><span>−1</span><span>0</span><span>+1</span><span>+2</span><span>+3</span></div><div class="needle" id="exNeedle"></div></div>
+      <h3 style="margin-top:14px">Challenges</h3>
+      <div class="chal" id="exChal"></div>
+    </div>
+  </div>
+  <div class="card" id="quiz-exposure" style="margin-top:16px"></div>
+</section>
+
+<!-- ============ 5 · BUILD THE PHOTOGRAPH ============ -->
+<style>
+.pipe{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
+.pipe button{flex:none;scroll-snap-align:start;font-size:.8rem;text-align:left;min-width:118px}.pipe button .i{display:block;font:500 .68rem "IBM Plex Mono",monospace;color:var(--muted)}
+.pipe button.on .i{color:#3b2a0e}
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ba canvas{width:100%;image-rendering:auto;border-radius:6px;background:#000}.ba.pix canvas{image-rendering:pixelated}
+@media(max-width:600px){.ba{grid-template-columns:1fr}}
+</style>
+<section class="view" id="view-build">
+  <h2>Build the photograph</h2>
+  <p class="muted" style="max-width:75ch">The pipeline starts with simulated 14-bit Bayer data from a scene lit by warm indoor light. Pick a stage to compare its input with its output and change its settings. This is a simplified teaching pipeline. Real manufacturers use their own proprietary processing, which differs in order and method.</p>
+  <div class="pipe" id="pipeNav"></div>
+  <div class="grid2" style="margin-top:10px">
+    <div>
+      <div class="row small muted" style="justify-content:space-between"><span>Input to this stage</span><span><label><input type="checkbox" id="ispZoom"> Zoom 4×</label></span><span>Output</span></div>
+      <div class="ba" id="ispBA"><canvas id="ispBefore"></canvas><canvas id="ispAfter"></canvas></div>
+    </div>
+    <div class="card" id="ispPanel"></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>RAW vs JPEG: rescuing a mistake <span class="tag SIMPLIFIED">SIMPLIFIED</span></h3>
+    <p class="small muted">The same frame was underexposed and shot under warm light with daylight white balance. Fix it twice: once from the 8-bit gamma-encoded JPEG and once from the linear 14-bit RAW data.</p>
+    <div class="ctl" style="max-width:420px"><label>Underexposure <b id="rjUv"></b></label><input type="range" id="rjU" min="1" max="5" value="3"></div>
+    <div class="row"><button id="rjGo" class="primary">Push exposure and correct white balance</button></div>
+    <div class="ba" style="margin-top:10px"><div><canvas id="rjJ"></canvas><div class="small muted">Fixed from JPEG (8-bit, already tone-mapped)</div></div><div><canvas id="rjR"></canvas><div class="small muted">Fixed from RAW (linear, 14-bit)</div></div></div>
+  </div>
+  <div class="card" id="quiz-build" style="margin-top:16px"></div>
+</section>
+
+<!-- ============ SOURCES ============ -->
+<style>
+table{width:100%;border-collapse:collapse;font-size:.84rem}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:500}
+.tblwrap{overflow-x:auto}
+</style>
+<section class="view" id="view-sources">
+  <h2>Sources &amp; claim register</h2>
+  <p class="muted" style="max-width:75ch">Every technical claim the lab relies on is listed here with how confident we are in it. The references are secondary sources, like textbook physics and encyclopaedia entries. They have not yet been checked against manufacturer documentation, so nothing specific to one camera model appears anywhere in the lab.</p>
+  <div class="card tblwrap"><table id="claimTable"><thead><tr><th>Claim</th><th>Status</th><th>Basis</th><th>Limitations</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<style>
+.quiz h3{margin-bottom:8px}.q{margin:10px 0 14px}.q p{margin:0 0 6px;font-weight:500}.q .opts{display:grid;gap:6px}
+.q button{text-align:left}.q button.right{border-color:var(--ver);color:var(--ver)}.q button.wrong{border-color:var(--bad);color:var(--bad)}.q .why{font-size:.84rem;color:var(--muted);margin-top:6px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(120px);background:var(--panel2);border:1px solid var(--accent);border-radius:10px;padding:10px 16px;z-index:50;transition:transform .3s;font-size:.9rem}.toast.show{transform:translateX(-50%) translateY(0)}
+</style>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="js/app.js"></script>
+<script src="js/camera3d.js"></script>
+<script src="js/optics.js"></script>
+<script src="js/sensor.js"></script>
+<script src="js/exposure.js"></script>
+<script src="js/isp.js"></script>
+<script>App.start();</script>
+</body>
+</html>
