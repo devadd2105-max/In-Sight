@@ -105,7 +105,7 @@ const App = (() => {
     ['Exposure value EV = log₂(N²/t) at ISO 100; each stop doubles or halves the light', 'VERIFIED', 'Standard photographic definition (ISO 2720 / exposure value)', 'Ignores lens transmission (T-stops) and vignetting'],
     ['Refraction at each surface obeys Snell\'s law n₁ sin θ₁ = n₂ sin θ₂', 'VERIFIED', 'Textbook optics', 'The lab traces 2D meridional rays only, with no skew rays, coatings or ghosting'],
     ['Glass index varies with wavelength; modelled with a two-term Cauchy fit from nd and Abbe number Vd', 'SIMPLIFIED', 'Abbe-number definition, Cauchy approximation', 'Cauchy is approximate outside the visible band'],
-    ['Achromatic doublet: R = 33.3 / −22.3 / −291.1 mm; N-BAF10 + N-SF6HT glass', 'SIMPLIFIED', 'Prescription in the style of a common 50 mm catalogue achromat', 'Values have not been re-checked against the vendor datasheet'],
+    ['Achromatic doublet: R = 33.3 / −22.3 / −291.1 mm, centre thickness 9.0 + 2.5 mm, N-BAF10 + N-SF10, EFL 50.2 mm, BFL 43.4 mm', 'VERIFIED', 'Thorlabs AC254-050-A catalogue table (thorlabs.com, accessed 10 Dec 2026)', 'Glass indices are from Schott nd/Vd; dispersion is fitted with a 2-term Cauchy model (SIMPLIFIED)'],
     ['Airy disk diameter ≈ 2.44·λ·N', 'VERIFIED', 'Diffraction theory for a circular aperture', 'Assumes an aberration-free lens'],
     ['DoF uses the hyperfocal formula H = f²/(N·c) + f and a CoC of 0.030 mm for full frame', 'VERIFIED', 'Standard thin-lens DoF model', 'The CoC is a viewing-condition convention, not a physical constant'],
     ['Flange distances: about 44 mm (DSLR, e.g. Canon EF) vs about 18–20 mm (mirrorless)', 'VERIFIED', 'Published mount specifications', 'The 3D model uses rounded generic values'],

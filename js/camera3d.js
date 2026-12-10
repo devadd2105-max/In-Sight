@@ -227,6 +227,20 @@
       external: [[-14, 8, 18], [0, 0, 0]], xray: [[16, 9, 14], [0, 0, -1]], exploded: [[24, 16, 26], [0, 0, 1]],
       section: [[20, 5, 2], [0, 0, 0]], isolate: [[14, 8, 16], [0, 0, 0]], lens: [[12, 5, 12], [0, ly, 3.5]], sensor: [[2.5, 1.5, G.sz + 6], [0, 0, G.sz]],
     }[viewMode];
+    // keep the direction of each preset but pull back far enough that the whole camera fits the viewport
+    if (viewMode !== 'sensor' && viewMode !== 'lens') {
+      const k = viewMode === 'exploded' ? 1 : 0, saved = parts.map(p => p.obj.position.clone());
+      parts.forEach(p => { if (p.id !== 'focus') p.obj.position.copy(p.base).addScaledVector(p.ex, k); });
+      const box = new THREE.Box3(); parts.forEach(p => { if (p.obj.visible) box.expandByObject(p.obj); });
+      parts.forEach((p, i) => p.obj.position.copy(saved[i]));
+      if (!box.isEmpty()) {
+        const sph = box.getBoundingSphere(new THREE.Sphere()), tgt = new THREE.Vector3(...P[1]);
+        const vf = camera.fov * Math.PI / 360, hf = Math.atan(Math.tan(vf) * camera.aspect), half = Math.min(vf, hf);
+        const dist = (sph.radius + sph.center.distanceTo(tgt)) / Math.sin(half) * 1.05;
+        const dir = new THREE.Vector3(...P[0]).sub(tgt).normalize();
+        P[0] = tgt.clone().addScaledVector(dir, dist).toArray();
+      }
+    }
     camTween = { from: camera.position.clone(), to: new THREE.Vector3(...P[0]), tf: controls.target.clone(), tt: new THREE.Vector3(...P[1]), t: 0 };
   }
   let camTween = null;
@@ -477,9 +491,11 @@
 
   /* ---------------- loop ---------------- */
   let last = 0;
+  // background tabs throttle requestAnimationFrame to zero; fall back to a timer so the sequence still advances
+  const schedule = () => document.hidden ? setTimeout(() => loop(performance.now()), 33) : requestAnimationFrame(loop);
   function loop(t) {
     if (!running) return;
-    requestAnimationFrame(loop);
+    schedule();
     const dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
     tick(dt);
     explodeK += (explodeTarget - explodeK) * Math.min(1, dt * 5);
@@ -504,13 +520,12 @@
     ray = new THREE.Raycaster(); ptr = new THREE.Vector2();
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio)); renderer.localClippingEnabled = true;
-    renderer.outputEncoding = THREE.sRGBEncoding;
     el.insertBefore(renderer.domElement, el.firstChild);
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(38, 1, .1, 200); camera.position.set(-14, 8, 18);
     controls = new THREE.OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.minDistance = 3; controls.maxDistance = 70;
-    scene.add(new THREE.HemisphereLight(0xdfe8f5, 0x1a1a1a, .9));
-    const d1 = new THREE.DirectionalLight(0xffffff, 1.1); d1.position.set(-10, 14, 12); scene.add(d1);
+    scene.add(new THREE.HemisphereLight(0xdfe8f5, 0x1a1a1a, .55));
+    const d1 = new THREE.DirectionalLight(0xffffff, .85); d1.position.set(-10, 14, 12); scene.add(d1);
     const d2 = new THREE.DirectionalLight(0x9fb8ff, .45); d2.position.set(12, 4, -10); scene.add(d2);
     const grid = new THREE.GridHelper(60, 30, 0x2a2e33, 0x1c1f22); grid.position.y = -6; scene.add(grid);
     mats(); build(); resetSeq();
@@ -550,7 +565,7 @@
 
   App.register('shutter', {
     init,
-    show() { if (!renderer) return; running = true; resize(); last = performance.now(); requestAnimationFrame(loop); },
+    show() { if (!renderer) return; running = true; resize(); last = performance.now(); schedule(); },
     hide() { running = false; },
   });
 })();

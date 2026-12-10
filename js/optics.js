@@ -1,7 +1,7 @@
 /* 2 · Follow the light — exact 2D meridional ray trace through spherical surfaces (Snell's law + Cauchy dispersion) */
 (() => {
   const $ = s => document.querySelector(s);
-  const GLASS = { BK7: [1.5168, 64.17], BAF10: [1.6700, 47.11], SF6: [1.80518, 25.36] };
+  const GLASS = { BK7: [1.5168, 64.17], BAF10: [1.6700, 47.11], SF10: [1.72828, 28.53] };
   const LF = .4861, LD = .5876, LC = .6563;
   const WAVES = [{ l: .6563, c: '#ff6b6b' }, { l: .5461, c: '#7ee08a' }, { l: .4861, c: '#6ba8ff' }];
   function nGlass(g, l) {
@@ -15,7 +15,7 @@
   function lens() {
     const p = $('#optPreset').value;
     if (p === 'singlet') return { name: 'singlet', surf: [{ z: 0, R: 51.5, g: 'BK7' }, { z: 6, R: -51.5, g: 'air' }], semi: 12.5 };
-    if (p === 'doublet') return { name: 'doublet', surf: [{ z: 0, R: 33.3, g: 'BAF10' }, { z: 9, R: -22.3, g: 'SF6' }, { z: 11.5, R: -291.1, g: 'air' }], semi: 12.7 };
+    if (p === 'doublet') return { name: 'doublet', surf: [{ z: 0, R: 33.3, g: 'BAF10' }, { z: 9, R: -22.3, g: 'SF10' }, { z: 11.5, R: -291.1, g: 'air' }], semi: 12.7 };
     let R1 = +$('#optR1').value, R2 = +$('#optR2').value;
     if (Math.abs(R2) >= 195) R2 = Infinity; if (Math.abs(R2) < 20) R2 = R2 < 0 ? -20 : 20;
     let t = 6, semi = Math.min(12.5, .95 * Math.min(Math.abs(R1), isFinite(R2) ? Math.abs(R2) : 1e9));
@@ -99,7 +99,7 @@
         const a = S[i], b = S[i + 1], h = st.L.semi; x.beginPath();
         for (let k = 0; k <= 30; k++) { const yy = -h + 2 * h * k / 30; x.lineTo(X(a.z + sag(a.R, yy)), Y(yy)); }
         for (let k = 30; k >= 0; k--) { const yy = -h + 2 * h * k / 30; x.lineTo(X(b.z + sag(b.R, yy)), Y(yy)); }
-        x.closePath(); x.fillStyle = a.g === 'SF6' ? 'rgba(150,170,230,.22)' : 'rgba(150,210,255,.16)'; x.fill();
+        x.closePath(); x.fillStyle = a.g === 'SF10' ? 'rgba(150,170,230,.22)' : 'rgba(150,210,255,.16)'; x.fill();
         x.strokeStyle = 'rgba(170,215,255,.6)'; x.lineWidth = 1.2; x.stroke();
       }
       // aperture stop blades
